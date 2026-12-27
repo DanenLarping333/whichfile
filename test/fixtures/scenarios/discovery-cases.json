@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "outputContractVersion": 2,
-  "purpose": "Authored discovery policy expectations with synthetic filesystem models. No discovery code is implemented or run.",
+  "purpose": "Authored discovery policy expectations with synthetic filesystem models. Product execution evidence is recorded separately.",
   "cases": [
     {
       "id": "path-unset",
@@ -1300,6 +1300,72 @@
         "pathextConsulted": false
       },
       "authoredNotObserved": true
+    },
+    {
+      "id": "path-shared-storage-distinct-invocations",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "example"
+        },
+        "workingDirectory": "C:\\work",
+        "PATH": "C:\\a\\bin;C:\\b\\bin;C:\\a\\bin\\.",
+        "PATHEXT": ".CMD",
+        "filesystemModel": {
+          "directories": {
+            "C:\\a\\bin": {
+              "status": "directory",
+              "identityKey": "C:\\storage\\bin"
+            },
+            "C:\\b\\bin": {
+              "status": "directory",
+              "identityKey": "C:\\storage\\bin"
+            }
+          },
+          "candidateFiles": [
+            "C:\\a\\bin\\example.CMD",
+            "C:\\b\\bin\\example.CMD"
+          ]
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directories": [
+          "C:\\a\\bin",
+          "C:\\b\\bin"
+        ],
+        "directoryOrigins": [
+          [
+            0,
+            2
+          ],
+          [
+            1
+          ]
+        ],
+        "retainedCandidates": 2,
+        "candidateProjection": [
+          {
+            "path": "C:\\a\\bin\\example.CMD",
+            "pathIndices": [
+              0,
+              2
+            ]
+          },
+          {
+            "path": "C:\\b\\bin\\example.CMD",
+            "pathIndices": [
+              1
+            ]
+          }
+        ]
+      },
+      "authoredNotObserved": true
     }
-  ]
+  ],
+  "policyRevision": "invocation-context-1"
 }

@@ -3,7 +3,7 @@
 //
 // Pinned npm shim templates are derived from npm/cmd-shim v9.0.2
 // (commit 7667c245e7d9259b5f88b77fb71b497ffcc26976), ISC License,
-// Copyright (c) npm, Inc. and Contributors. See test/fixtures/LICENSE.
+// Copyright (c) npm, Inc. and Contributors. See ../THIRD_PARTY_NOTICES.md; fixture copy: test/fixtures/LICENSE.
 
 export const TEMPLATE_IDS = Object.freeze({
   NPM_CMD: "npm-cmd-shim-9.0.2-node-cmd",

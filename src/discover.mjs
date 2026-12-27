@@ -397,7 +397,7 @@ export function discoverCandidates({
   const rawPath = getEnvValue(env, "PATH");
   const directories = [];
   const dirByText = new Map();
-  const dirByIdentity = new Map();
+  const entriesCacheByIdentity = new Map();
   const ignoredIndices = [];
   const skippedIndices = [];
   let inspectedNonemptyEntries = 0;
@@ -491,26 +491,27 @@ export function discoverCandidates({
         continue;
       }
 
-      if (probe.identityKey !== null && dirByIdentity.has(probe.identityKey)) {
-        const existing = dirByIdentity.get(probe.identityKey);
-        existing.origins.push(rawIdx);
-        dirByText.set(resolvedDir, existing);
-        ignoredIndices.push(rawIdx);
-        continue;
+      // Do not merge distinct resolved PATH strings by storage identity:
+      // junctions or directory symlinks (e.g. a\bin and b\bin -> storage\bin)
+      // carry distinct launcher invocation bases (%~dp0 / $basedir).
+      let cachedEntries = probe.entries ?? null;
+      if (probe.identityKey !== null) {
+        if (cachedEntries === null && entriesCacheByIdentity.has(probe.identityKey)) {
+          cachedEntries = entriesCacheByIdentity.get(probe.identityKey);
+        } else if (cachedEntries !== null) {
+          entriesCacheByIdentity.set(probe.identityKey, cachedEntries);
+        }
       }
 
       const record = {
         path: resolvedDir,
         identityKey: probe.identityKey ?? null,
-        entries: probe.entries ?? null,
+        entries: cachedEntries,
         origins: [rawIdx],
         isRelative: classified.isRelative,
       };
       directories.push(record);
       dirByText.set(resolvedDir, record);
-      if (record.identityKey !== null) {
-        dirByIdentity.set(record.identityKey, record);
-      }
     }
 
     if (ignoredIndices.length > 0) {

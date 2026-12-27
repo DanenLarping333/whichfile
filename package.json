@@ -12,5 +12,18 @@
   },
   "engines": {
     "node": ">=22.0.0"
-  }
+  },
+  "license": "MIT",
+  "author": "Danen",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DanenLarping333/whichfile.git"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "docs/supported-wrappers.md",
+    "docs/discovery-and-identity.md",
+    "THIRD_PARTY_NOTICES.md"
+  ]
 }

@@ -27,11 +27,24 @@ function mapFsErrorCode(err) {
   return "read-failed";
 }
 
+function isNonZeroFileId(val) {
+  if (val === null || val === undefined) return false;
+  try {
+    return BigInt(val) !== 0n;
+  } catch {
+    return false;
+  }
+}
+
+function toBigIntDecimal(val) {
+  return BigInt(val).toString(10);
+}
+
 export function createRealInspectionFs() {
   return {
     lstat(targetPath) {
       try {
-        const st = fs.lstatSync(targetPath);
+        const st = fs.lstatSync(targetPath, { bigint: true });
         let kind = "other";
         if (st.isSymbolicLink()) kind = "symlink";
         else if (st.isFile()) kind = "file";
@@ -39,10 +52,10 @@ export function createRealInspectionFs() {
         return {
           ok: true,
           kind,
-          size: st.size,
+          size: Number(st.size),
           dev: st.dev,
           ino: st.ino,
-          mtimeMs: st.mtimeMs,
+          mtimeNs: st.mtimeNs,
         };
       } catch (err) {
         return { ok: false, reasonCode: mapFsErrorCode(err) };
@@ -72,6 +85,7 @@ export function createRealInspectionFs() {
 
     readBoundedFile(filePath, maxFileBytes, remainingTotalBytes, expectedStat) {
       let fd;
+      let total = 0;
       try {
         fd = fs.openSync(filePath, "r");
       } catch (err) {
@@ -84,7 +98,7 @@ export function createRealInspectionFs() {
       }
 
       try {
-        const stBefore = fs.fstatSync(fd);
+        const stBefore = fs.fstatSync(fd, { bigint: true });
         if (!stBefore.isFile()) {
           return {
             ok: false,
@@ -92,12 +106,16 @@ export function createRealInspectionFs() {
             bytesConsumed: 0,
           };
         }
+        const beforeSize = Number(stBefore.size);
         if (
           expectedStat &&
-          ((expectedStat.ino !== 0 &&
-            stBefore.ino !== 0 &&
-            (expectedStat.ino !== stBefore.ino || expectedStat.dev !== stBefore.dev)) ||
-            expectedStat.size !== stBefore.size)
+          ((isNonZeroFileId(expectedStat.ino) &&
+            isNonZeroFileId(stBefore.ino) &&
+            (BigInt(expectedStat.ino) !== stBefore.ino ||
+              BigInt(expectedStat.dev) !== stBefore.dev)) ||
+            expectedStat.size !== beforeSize ||
+            (expectedStat.mtimeNs !== undefined &&
+              expectedStat.mtimeNs !== stBefore.mtimeNs))
         ) {
           return {
             ok: false,
@@ -106,7 +124,7 @@ export function createRealInspectionFs() {
           };
         }
 
-        if (stBefore.size > maxFileBytes || stBefore.size > remainingTotalBytes) {
+        if (beforeSize > maxFileBytes || beforeSize > remainingTotalBytes) {
           return {
             ok: false,
             reasonCode: "inspection-limit",
@@ -116,7 +134,6 @@ export function createRealInspectionFs() {
 
         const cap = Math.min(maxFileBytes, remainingTotalBytes) + 1;
         const chunks = [];
-        let total = 0;
 
         while (total < cap) {
           const toRead = Math.min(16384, cap - total);
@@ -135,11 +152,11 @@ export function createRealInspectionFs() {
           };
         }
 
-        const stAfter = fs.fstatSync(fd);
+        const stAfter = fs.fstatSync(fd, { bigint: true });
         if (
           !stAfter.isFile() ||
-          stAfter.size !== total ||
-          stAfter.mtimeMs !== stBefore.mtimeMs
+          Number(stAfter.size) !== total ||
+          stAfter.mtimeNs !== stBefore.mtimeNs
         ) {
           return {
             ok: false,
@@ -157,7 +174,7 @@ export function createRealInspectionFs() {
         return {
           ok: false,
           reasonCode: mapFsErrorCode(err),
-          bytesConsumed: 0,
+          bytesConsumed: total,
         };
       } finally {
         try {
@@ -190,12 +207,13 @@ function resolveSymlinkTargetWindows(linkPath, rawLinkTarget) {
   return path.win32.resolve(path.win32.dirname(linkPath), cleaned);
 }
 
-function computeIdentityKey(realPath, statInfo) {
-  if (realPath) {
-    return `real:${realPath}`;
-  }
-  if (statInfo && statInfo.ino && statInfo.ino !== 0) {
-    return `ino:${statInfo.dev}:${statInfo.ino}`;
+function computePhysicalFileIdKey(statInfo) {
+  if (
+    statInfo &&
+    isNonZeroFileId(statInfo.dev) &&
+    isNonZeroFileId(statInfo.ino)
+  ) {
+    return `fid:${toBigIntDecimal(statInfo.dev)}:${toBigIntDecimal(statInfo.ino)}`;
   }
   return null;
 }
@@ -609,11 +627,15 @@ export function analyzeQuery({
         };
       }
 
-      // Regular file
+      // Regular file: prefer exact 64-bit (dev, ino) file ID for physical identity;
+      // equal realPath can prove alias equivalence, but unequal realPaths alone cannot prove distinct files.
       const rp = inspectionFs.realpath(currentPath);
       const realPath = rp.ok ? rp.realPath : null;
-      const idKey = computeIdentityKey(realPath, lst);
-      const presentShareKey = idKey ? `${shareKey}|present|${idKey}` : null;
+      const fileIdKey = computePhysicalFileIdKey(lst);
+      const nodeCacheId = fileIdKey ?? (realPath ? `real:${realPath}` : null);
+      const presentShareKey = nodeCacheId
+        ? `${shareKey}|present|${nodeCacheId}`
+        : null;
 
       let fileNode = presentShareKey ? nodeShareMap.get(presentShareKey) : null;
       if (!fileNode) {
@@ -643,7 +665,8 @@ export function analyzeQuery({
         chainNodes,
         outcome: "present",
         reasonCode: null,
-        identityKey: idKey,
+        fileIdKey,
+        realPath,
       };
     }
   }
@@ -680,7 +703,8 @@ export function analyzeQuery({
     };
 
     let terminalScriptNodeForGrouping = null;
-    let terminalScriptIdentityKey = null;
+    let terminalScriptFileIdKey = null;
+    let terminalScriptRealPath = null;
 
     const hopCounter = { hops: 0 };
     const activeLauncherVisits = new Map();
@@ -1368,7 +1392,8 @@ export function analyzeQuery({
           reasonCode: null,
         };
         terminalScriptNodeForGrouping = scriptTrace.terminalNode;
-        terminalScriptIdentityKey = scriptTrace.identityKey;
+        terminalScriptFileIdKey = scriptTrace.fileIdKey ?? null;
+        terminalScriptRealPath = scriptTrace.realPath ?? null;
       } else if (scriptTrace.outcome === "missing") {
         hasMissing = true;
         scriptTarget = {
@@ -1602,48 +1627,102 @@ export function analyzeQuery({
     candidateGroupingMeta.push({
       candidateIndex: cIdx,
       terminalScriptNode: terminalScriptNodeForGrouping,
-      identityKey: terminalScriptIdentityKey,
+      fileIdKey: terminalScriptFileIdKey,
+      realPath: terminalScriptRealPath,
     });
   }
 
-  // Target grouping for present script targets with confirmed physical identity
+  // Target grouping for present script targets with confirmed physical identity:
+  // - Exact 64-bit (dev, ino) fileIdKey establishes both same-file equivalence (including hard links)
+  //   and distinct-file separation.
+  // - When fileIdKey is unavailable, equal canonical realPath establishes alias equivalence,
+  //   but unequal realPaths alone cannot rule out hard links -> report identity-unresolved.
   const targetGroups = [];
-  const groupByIdentity = new Map();
+  const presentMetas = candidateGroupingMeta.filter(
+    (m) => m.terminalScriptNode !== null
+  );
 
-  for (const meta of candidateGroupingMeta) {
-    if (!meta.terminalScriptNode) continue;
+  function markIdentityUnresolved(meta) {
     const cand = candidates[meta.candidateIndex];
-    if (!meta.identityKey) {
-      // Identity could not be confirmed: do not group heuristically!
-      if (!cand.coverage.reasons.includes("identity-unresolved")) {
-        cand.coverage.reasons.push("identity-unresolved");
-        cand.coverage.reasons.sort();
-        cand.coverage.complete = false;
-      }
-      addFinding({
-        reasonCode: "identity-unresolved",
-        level: "incomplete",
-        stage: "grouping",
-        message: describeReasonMessage("identity-unresolved"),
-        candidateId: cand.id,
-        nodeIds: [meta.terminalScriptNode.id],
-        path: meta.terminalScriptNode.path,
-      });
-      continue;
+    if (!cand.coverage.reasons.includes("identity-unresolved")) {
+      cand.coverage.reasons.push("identity-unresolved");
+      cand.coverage.reasons.sort();
+      cand.coverage.complete = false;
     }
+    addFinding({
+      reasonCode: "identity-unresolved",
+      level: "incomplete",
+      stage: "grouping",
+      message: describeReasonMessage("identity-unresolved"),
+      candidateId: cand.id,
+      nodeIds: [meta.terminalScriptNode.id],
+      path: meta.terminalScriptNode.path,
+    });
+  }
 
-    let group = groupByIdentity.get(meta.identityKey);
-    if (!group) {
-      group = {
-        id: `g${targetGroups.length + 1}`,
-        targetNodeId: meta.terminalScriptNode.id,
-        candidateIds: [],
-      };
-      groupByIdentity.set(meta.identityKey, group);
-      targetGroups.push(group);
+  const resolvableMetas = [];
+  for (const meta of presentMetas) {
+    if (!meta.fileIdKey && !meta.realPath) {
+      markIdentityUnresolved(meta);
+    } else {
+      resolvableMetas.push(meta);
     }
-    group.candidateIds.push(cand.id);
-    cand.targetGroupId = group.id;
+  }
+
+  // A canonical alias with a missing file ID can inherit an identity already
+  // confirmed at that same canonical path. Unequal paths never establish identity.
+  const fileIdsByRealPath = new Map();
+  for (const meta of resolvableMetas) {
+    if (meta.fileIdKey && meta.realPath) {
+      let ids = fileIdsByRealPath.get(meta.realPath);
+      if (!ids) {
+        ids = new Set();
+        fileIdsByRealPath.set(meta.realPath, ids);
+      }
+      ids.add(meta.fileIdKey);
+    }
+  }
+  for (const meta of resolvableMetas) {
+    if (!meta.fileIdKey && meta.realPath) {
+      const ids = fileIdsByRealPath.get(meta.realPath);
+      if (ids?.size === 1) meta.fileIdKey = ids.values().next().value;
+    }
+  }
+
+  if (resolvableMetas.length > 0) {
+    const allHaveFileId = resolvableMetas.every((m) => m.fileIdKey !== null);
+    const distinctRealPaths = new Set(
+      resolvableMetas.map((m) => m.realPath).filter((p) => p !== null)
+    );
+    const allShareSameNonNullRealPath =
+      resolvableMetas.every((m) => m.realPath !== null) &&
+      distinctRealPaths.size === 1;
+
+    if (allHaveFileId || allShareSameNonNullRealPath) {
+      const groupByKey = new Map();
+      for (const meta of resolvableMetas) {
+        const cand = candidates[meta.candidateIndex];
+        const key = allHaveFileId ? meta.fileIdKey : `real:${meta.realPath}`;
+        let group = groupByKey.get(key);
+        if (!group) {
+          group = {
+            id: `g${targetGroups.length + 1}`,
+            targetNodeId: meta.terminalScriptNode.id,
+            candidateIds: [],
+          };
+          groupByKey.set(key, group);
+          targetGroups.push(group);
+        }
+        group.candidateIds.push(cand.id);
+        cand.targetGroupId = group.id;
+      }
+    } else {
+      // Multiple distinct realPaths exist while at least one candidate lacks a reliable (dev, ino) file ID:
+      // cannot prove whether unequal realPaths are hard-linked aliases or distinct physical files.
+      for (const meta of resolvableMetas) {
+        markIdentityUnresolved(meta);
+      }
+    }
   }
 
   if (candidates.length > 1) {

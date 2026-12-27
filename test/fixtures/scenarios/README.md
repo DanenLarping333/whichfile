@@ -1,6 +1,6 @@
 # Contract v2 policy scenarios
 
-These JSON files are authored input/fact models and partial expected results, not implementations or observed product reports. No discovery/parser/report code was run.
+These JSON files are authored input/fact models and partial expected results, not implementations or observed product reports. The original models were authored before implementation; later product test runs are recorded separately.
 
 - discovery-cases.json: PATH/PATHEXT token and synthetic filesystem policy cases.
 - contract-cases.json: Option A, reason/status mapping, coverage and exit-code projections.
@@ -12,3 +12,7 @@ Contract v2 records a statically selected bare runtime as external / runtime-ext
 The PATH fixture model defines defaultDirectoryStatus=directory for unspecified paths where applicable. A null environment field means unset. Expected discoveryCoverage concerns discovery only. No real network shares or modeled files are accessed. PATHEXT defaults are whichfile policy, not a claim to emulate all Windows shell behavior.
 
 Checksums preserve these authored expectations. They do not demonstrate product conformance.
+
+## Invocation-context correction
+
+Discovery policy revision invocation-context-1 adds path-shared-storage-distinct-invocations (36 discovery cases total). Different resolved PATH strings must retain distinct invocation contexts even if their storage-directory identity matches. Only identical normalized strings merge their origin indices. This corrects PATH rule 9 from the archived v2 handoff without changing Contract v2 or the wrapper grammar. Golden launchers, upstream source, licenses, and 195 grammar/decode byte fixtures remain unchanged.

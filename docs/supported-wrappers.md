@@ -15,7 +15,7 @@ Native executables (`.exe` and `.com` by dispatch extension) terminate a launche
 
 ## Upstream Provenance for npm Templates
 
-The two npm shim templates are pinned to `npm/cmd-shim` version `9.0.2` (commit `7667c245e7d9259b5f88b77fb71b497ffcc26976`, ISC License, Copyright (c) npm, Inc. and Contributors). See `test/fixtures/LICENSE` and `test/fixtures/provenance.json`.
+The two npm shim templates are pinned to `npm/cmd-shim` version `9.0.2` (commit `7667c245e7d9259b5f88b77fb71b497ffcc26976`, ISC License, Copyright (c) npm, Inc. and Contributors). See [third-party notices](../THIRD_PARTY_NOTICES.md) for the complete ISC notice. The source repository also includes `test/fixtures/LICENSE` and `test/fixtures/provenance.json`; test data is excluded from the runtime tarball.
 
 Only the Node-shebang output templates without extra interpreter flags or environment variable assignments are matched:
 - `.cmd`: exact 16-line template with a single `"%dp0%\<REL_CMD>"` target slot on line 16.
@@ -55,3 +55,5 @@ Rules:
 
 - **Symlink invocation context**: grammar dispatch and wrapper-relative target resolution (`%~dp0`, `$basedir`) use `invocationPath` (the invoked link path), whereas relative OS symlink metadata targets resolve against the symlink's own directory.
 - **Option A runtime fallback**: when a recognized npm shim's local `node.exe` is definitively absent (`ENOENT`), the statically selected bare `node` / `node.exe` fallback is recorded as `status: "external"` (`reasonCode: "runtime-external"`, `level: "info"`). Bare fallback resolution is outside static scope and does not mark coverage partial, allowing healthy global shims to exit `0` and shims with missing script targets to exit `1`.
+
+Distinct PATH directory aliases retain separate invocation contexts, including directory junctions. Script grouping uses physical file identity independently. See [discovery and physical identity](discovery-and-identity.md).

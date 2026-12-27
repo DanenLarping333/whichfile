@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { analyzeQuery } from "../src/inspect.mjs";
+import { analyzeQuery, createRealInspectionFs } from "../src/inspect.mjs";
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = path.join(TEST_DIR, "fixtures");
@@ -412,7 +412,82 @@ test("conforms to all 7 authored symlink invocation-context scenarios", () => {
   }
 });
 
-test("enforces bounded reads (64 KiB file, 4 MiB total), 16-hop chain limit, and target grouping on real disposable trees", (t) => {
+test("portable virtual-fs enforces 64 KiB file limit, 4 MiB cumulative budget, 16-hop limit, and cycle closure", () => {
+  // 1. >64 KiB single wrapper
+  const vfsBig = createVirtualFs({
+    entries: {
+      "C:\\bin\\big.cmd": { kind: "file", bytes: Buffer.alloc(65537, 0x41) },
+    },
+  });
+  const bigReport = analyzeQuery({
+    query: { mode: "file", value: "C:\\bin\\big.cmd" },
+    workingDirectory: "C:\\bin",
+    ...vfsBig,
+  });
+  assert.equal(bigReport.exitCode, 2);
+  assert.equal(bigReport.candidates[0].traceStatus, "limited");
+  assert.deepEqual(bigReport.coverage.reasons, ["inspection-limit"]);
+
+  // 2. >4 MiB cumulative read budget across 65 wrappers of 64 KiB each
+  const manyDirs = {};
+  const manyEntries = {};
+  const pathList = [];
+  const nearMaxPayload = Buffer.alloc(65536, 0x41);
+  for (let i = 0; i < 66; i += 1) {
+    const d = `C:\\b${i}`;
+    manyDirs[d] = "directory";
+    pathList.push(d);
+    manyEntries[`${d}\\bulk.CMD`] = { kind: "file", bytes: nearMaxPayload };
+  }
+  const vfsTotal = createVirtualFs({ dirs: manyDirs, entries: manyEntries });
+  const totalReport = analyzeQuery({
+    query: { mode: "name", value: "bulk" },
+    workingDirectory: "C:\\",
+    env: { PATH: pathList.join(";"), PATHEXT: ".CMD" },
+    ...vfsTotal,
+  });
+  assert.equal(totalReport.exitCode, 2);
+  assert.ok(totalReport.coverage.reasons.includes("inspection-limit"));
+
+  // 3. 17-hop chain stops at hop 16
+  const hopEntries = {};
+  for (let i = 0; i <= 17; i += 1) {
+    const next = i < 17 ? `h${i + 1}.cmd` : "end.exe";
+    hopEntries[`C:\\hops\\h${i}.cmd`] = {
+      kind: "file",
+      bytes: Buffer.from(`call "%~dp0${next}" %*\r\n`, "utf8"),
+    };
+  }
+  hopEntries["C:\\hops\\end.exe"] = { kind: "file", bytes: "MZ" };
+  const hopReport = analyzeQuery({
+    query: { mode: "file", value: "C:\\hops\\h0.cmd" },
+    workingDirectory: "C:\\hops",
+    ...createVirtualFs({ entries: hopEntries }),
+  });
+  assert.equal(hopReport.exitCode, 2);
+  assert.equal(hopReport.candidates[0].traceStatus, "limited");
+
+  // 4. Literal batch cycle closes onto initial node ID
+  const cycReport = analyzeQuery({
+    query: { mode: "file", value: "C:\\cyc\\a.cmd" },
+    workingDirectory: "C:\\cyc",
+    ...createVirtualFs({
+      entries: {
+        "C:\\cyc\\a.cmd": { kind: "file", bytes: Buffer.from('call "%~dp0b.cmd" %*\r\n') },
+        "C:\\cyc\\b.cmd": { kind: "file", bytes: Buffer.from('call "%~dp0a.cmd" %*\r\n') },
+      },
+    }),
+  });
+  assert.equal(cycReport.exitCode, 2);
+  assert.equal(cycReport.candidates[0].traceStatus, "cycle");
+  const ids = cycReport.candidates[0].traceNodeIds;
+  assert.equal(ids[0], ids[ids.length - 1]);
+});
+
+test(
+  "enforces bounded reads (64 KiB file, 4 MiB total), 16-hop chain limit, and target grouping on real Windows disposable trees",
+  { skip: process.platform !== "win32" ? "Windows disk inspection test requires win32 host" : false },
+  () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "whichfile-insp-"));
   try {
     // 1. Same script target from .cmd + .ps1 produces 1 TargetGroup (no conflict)
@@ -486,28 +561,8 @@ test("enforces bounded reads (64 KiB file, 4 MiB total), 16-hop chain limit, and
     const traceIds = cycReport.candidates[0].traceNodeIds;
     assert.equal(traceIds[0], traceIds[traceIds.length - 1], "cycle closes onto initial node ID");
 
-    // 5. Windows NTFS directory junction identity grouping (works without admin!)
+    // 5. Windows NTFS directory junction: two separate launcher dirs whose node_modules are junctioned to the same target file -> grouped into 1 TargetGroup!
     if (process.platform === "win32") {
-      const realInstall = path.join(tmp, "real-install");
-      const juncInstall = path.join(tmp, "junction-install");
-      const realCli = path.join(realInstall, "node_modules", "example", "bin", "cli.js");
-      fs.mkdirSync(path.dirname(realCli), { recursive: true });
-      fs.writeFileSync(realCli, "//inert\n");
-      fs.writeFileSync(path.join(realInstall, "example.cmd"), GOLDEN_CMD_BYTES);
-
-      fs.symlinkSync(realInstall, juncInstall, "junction");
-
-      // Both PATH entries point to the same physical directory via NTFS junction -> deduplicated in discovery!
-      const juncDiscReport = analyzeQuery({
-        query: { mode: "name", value: "example" },
-        workingDirectory: tmp,
-        env: { PATH: `${realInstall};${juncInstall}`, PATHEXT: ".CMD" },
-      });
-      assert.equal(juncDiscReport.exitCode, 0);
-      assert.equal(juncDiscReport.candidates.length, 1);
-      assert.equal(juncDiscReport.candidates[0].origins.length, 2);
-
-      // Two separate launcher dirs whose node_modules are junctioned to the same target file -> grouped into 1 TargetGroup!
       const dirLeft = path.join(tmp, "left-bin");
       const dirRight = path.join(tmp, "right-bin");
       const sharedPkg = path.join(tmp, "shared-pkg");
@@ -538,7 +593,246 @@ test("enforces bounded reads (64 KiB file, 4 MiB total), 16-hop chain limit, and
   }
 });
 
-test("real file symlink integration on disk (capability-checked without elevating or changing OS settings)", (t) => {
+test(
+  "regression P1 (Windows NTFS junction): distinct PATH junctions to shared storage retain two candidates and detect missing parent-relative target",
+  { skip: process.platform !== "win32" ? "Windows NTFS junction test requires win32 host" : false },
+  () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "whichfile-p1-junc-"));
+    try {
+      const storageBin = path.join(tmp, "storage", "bin");
+      const aRoot = path.join(tmp, "a");
+      const bRoot = path.join(tmp, "b");
+      const aBin = path.join(aRoot, "bin");
+      const bBin = path.join(bRoot, "bin");
+      fs.mkdirSync(storageBin, { recursive: true });
+      fs.mkdirSync(aRoot, { recursive: true });
+      fs.mkdirSync(bRoot, { recursive: true });
+
+      const parentRelShim = Buffer.from(
+        GOLDEN_CMD_BYTES.toString("utf8").replace(
+          "node_modules\\example\\bin\\cli.js",
+          "..\\cli.js"
+        ),
+        "utf8"
+      );
+      fs.writeFileSync(path.join(storageBin, "example.cmd"), parentRelShim);
+      fs.writeFileSync(path.join(aRoot, "cli.js"), "// only in a\n");
+
+      fs.symlinkSync(storageBin, aBin, "junction");
+      fs.symlinkSync(storageBin, bBin, "junction");
+
+      const report = analyzeQuery({
+        query: { mode: "name", value: "example" },
+        workingDirectory: tmp,
+        env: { PATH: `${aBin};${bBin}`, PATHEXT: ".CMD" },
+      });
+
+      assert.equal(report.candidates.length, 2);
+      assert.equal(report.candidates[0].path, path.join(aBin, "example.cmd"));
+      assert.equal(report.candidates[0].traceStatus, "resolved");
+      assert.equal(report.candidates[1].path, path.join(bBin, "example.cmd"));
+      assert.equal(report.candidates[1].traceStatus, "missing");
+      assert.equal(report.candidates[1].scriptTarget.status, "missing");
+      assert.equal(report.candidates[1].scriptTarget.reasonCode, "target-missing");
+      assert.equal(report.coverage.complete, true);
+      assert.equal(report.exitCode, 1);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+);
+
+test(
+  "regression P2 (Windows NTFS hard link): hard-linked script targets form one TargetGroup while separate identical-byte files form two",
+  { skip: process.platform !== "win32" ? "Windows NTFS hard-link test requires win32 host" : false },
+  () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "whichfile-p2-hl-"));
+    try {
+      const hlA = path.join(tmp, "a");
+      const hlB = path.join(tmp, "b");
+      const cliA = path.join(hlA, "node_modules", "example", "bin", "cli.js");
+      const cliB = path.join(hlB, "node_modules", "example", "bin", "cli.js");
+      fs.mkdirSync(path.dirname(cliA), { recursive: true });
+      fs.mkdirSync(path.dirname(cliB), { recursive: true });
+      fs.writeFileSync(cliA, "// hardlinked script\n");
+      fs.linkSync(cliA, cliB);
+      fs.writeFileSync(path.join(hlA, "example.cmd"), GOLDEN_CMD_BYTES);
+      fs.writeFileSync(path.join(hlB, "example.cmd"), GOLDEN_CMD_BYTES);
+
+      const hlReport = analyzeQuery({
+        query: { mode: "name", value: "example" },
+        workingDirectory: tmp,
+        env: { PATH: `${hlA};${hlB}`, PATHEXT: ".CMD" },
+      });
+
+      assert.equal(hlReport.exitCode, 0);
+      assert.equal(hlReport.candidates.length, 2);
+      assert.equal(hlReport.targetGroups.length, 1);
+      assert.deepEqual(hlReport.targetGroups[0].candidateIds, ["c1", "c2"]);
+      assert.equal(
+        hlReport.findings.some((f) => f.reasonCode === "multiple-targets"),
+        false
+      );
+
+      // Two separate files with identical bytes must remain 2 distinct TargetGroups
+      const sepA = path.join(tmp, "sep-a");
+      const sepB = path.join(tmp, "sep-b");
+      const sepCliA = path.join(sepA, "node_modules", "example", "bin", "cli.js");
+      const sepCliB = path.join(sepB, "node_modules", "example", "bin", "cli.js");
+      fs.mkdirSync(path.dirname(sepCliA), { recursive: true });
+      fs.mkdirSync(path.dirname(sepCliB), { recursive: true });
+      fs.writeFileSync(sepCliA, "// hardlinked script\n");
+      fs.writeFileSync(sepCliB, "// hardlinked script\n");
+      fs.writeFileSync(path.join(sepA, "example.cmd"), GOLDEN_CMD_BYTES);
+      fs.writeFileSync(path.join(sepB, "example.cmd"), GOLDEN_CMD_BYTES);
+
+      const sepReport = analyzeQuery({
+        query: { mode: "name", value: "example" },
+        workingDirectory: tmp,
+        env: { PATH: `${sepA};${sepB}`, PATHEXT: ".CMD" },
+      });
+      assert.equal(sepReport.exitCode, 0);
+      assert.equal(sepReport.targetGroups.length, 2);
+      assert.equal(
+        sepReport.findings.some((f) => f.reasonCode === "multiple-targets"),
+        true
+      );
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+);
+
+test("regression P2 (portable 64-bit BigInt file identity and identity-unresolved fallback)", () => {
+  // 1. Two hard-linked files with identical BigInt (dev, ino) > 2^53 and different realPaths -> 1 TargetGroup
+  const bigIno1 = 9007199254740993n; // 2^53 + 1
+  const bigIno2 = 9007199254740992n; // 2^53 (collides with 2^53 + 1 if coerced to Number!)
+
+  const vfsHardlink = createVirtualFs({
+    dirs: { "C:\\a": "directory", "C:\\b": "directory" },
+    entries: {
+      "C:\\a\\example.cmd": { kind: "file", bytes: GOLDEN_CMD_BYTES, ino: 10n },
+      "C:\\b\\example.cmd": { kind: "file", bytes: GOLDEN_CMD_BYTES, ino: 11n },
+      "C:\\a\\node_modules\\example\\bin\\cli.js": {
+        kind: "file",
+        bytes: "//x\n",
+        ino: bigIno1,
+        realPath: "C:\\a\\node_modules\\example\\bin\\cli.js",
+      },
+      "C:\\b\\node_modules\\example\\bin\\cli.js": {
+        kind: "file",
+        bytes: "//x\n",
+        ino: bigIno1,
+        realPath: "C:\\b\\node_modules\\example\\bin\\cli.js",
+      },
+    },
+  });
+  const hlRep = analyzeQuery({
+    query: { mode: "name", value: "example" },
+    workingDirectory: "C:\\",
+    env: { PATH: "C:\\a;C:\\b", PATHEXT: ".CMD" },
+    ...vfsHardlink,
+  });
+  assert.equal(hlRep.exitCode, 0);
+  assert.equal(hlRep.targetGroups.length, 1);
+
+  // 2. Adjacent 64-bit BigInt inodes (2^53 vs 2^53 + 1) must NOT collide into one group!
+  const vfsBigDistinct = createVirtualFs({
+    dirs: { "C:\\a": "directory", "C:\\b": "directory" },
+    entries: {
+      "C:\\a\\example.cmd": { kind: "file", bytes: GOLDEN_CMD_BYTES, ino: 10n },
+      "C:\\b\\example.cmd": { kind: "file", bytes: GOLDEN_CMD_BYTES, ino: 11n },
+      "C:\\a\\node_modules\\example\\bin\\cli.js": {
+        kind: "file",
+        bytes: "//x\n",
+        ino: bigIno1,
+      },
+      "C:\\b\\node_modules\\example\\bin\\cli.js": {
+        kind: "file",
+        bytes: "//x\n",
+        ino: bigIno2,
+      },
+    },
+  });
+  const distRep = analyzeQuery({
+    query: { mode: "name", value: "example" },
+    workingDirectory: "C:\\",
+    env: { PATH: "C:\\a;C:\\b", PATHEXT: ".CMD" },
+    ...vfsBigDistinct,
+  });
+  assert.equal(distRep.exitCode, 0);
+  assert.equal(distRep.targetGroups.length, 2);
+
+  // 3. Unequal realPaths WITHOUT valid file IDs (ino = 0) cannot prove distinct physical files -> identity-unresolved (exit 2)
+  const vfsUnknownId = createVirtualFs({
+    dirs: { "C:\\a": "directory", "C:\\b": "directory" },
+    entries: {
+      "C:\\a\\example.cmd": { kind: "file", bytes: GOLDEN_CMD_BYTES, ino: 0 },
+      "C:\\b\\example.cmd": { kind: "file", bytes: GOLDEN_CMD_BYTES, ino: 0 },
+      "C:\\a\\node_modules\\example\\bin\\cli.js": {
+        kind: "file",
+        bytes: "//x\n",
+        ino: 0,
+        realPath: "C:\\a\\node_modules\\example\\bin\\cli.js",
+      },
+      "C:\\b\\node_modules\\example\\bin\\cli.js": {
+        kind: "file",
+        bytes: "//x\n",
+        ino: 0,
+        realPath: "C:\\b\\node_modules\\example\\bin\\cli.js",
+      },
+    },
+  });
+  const unkRep = analyzeQuery({
+    query: { mode: "name", value: "example" },
+    workingDirectory: "C:\\",
+    env: { PATH: "C:\\a;C:\\b", PATHEXT: ".CMD" },
+    ...vfsUnknownId,
+  });
+  assert.equal(unkRep.exitCode, 2);
+  assert.equal(unkRep.coverage.complete, false);
+  assert.ok(unkRep.coverage.reasons.includes("identity-unresolved"));
+  assert.equal(
+    unkRep.findings.some((f) => f.reasonCode === "multiple-targets"),
+    false
+  );
+});
+
+test("regression P3: every host-disk temp test block across test/*.test.mjs is explicitly guarded for win32", () => {
+  const testFiles = ["wrappers.test.mjs", "discover.test.mjs", "inspect.test.mjs", "cli.test.mjs"];
+  const needle = "os." + "tmpdir()";
+  const unguarded = [];
+
+  for (const fileName of testFiles) {
+    const src = fs.readFileSync(path.join(TEST_DIR, fileName), "utf8");
+    const blocks = src.split(/\ntest\s*\(/).slice(1);
+    for (const block of blocks) {
+      const titleMatch = block.match(/^\s*["'`]([^"'`]+)["'`]/);
+      const title = titleMatch ? titleMatch[1] : "<unnamed>";
+      if (block.includes(needle)) {
+        const tmpIdx = block.indexOf(needle);
+        const preTmp = block.slice(0, tmpIdx);
+        const hasWin32Skip =
+          preTmp.includes('process.platform !== "win32"') ||
+          preTmp.includes("process.platform !== 'win32'");
+        if (!hasWin32Skip) {
+          unguarded.push(`${fileName}: ${title}`);
+        }
+      }
+    }
+  }
+
+  assert.deepEqual(
+    unguarded,
+    [],
+    `Found unguarded host-disk tests that would fail on Ubuntu CI: ${unguarded.join("; ")}`
+  );
+});
+
+test(
+  "real file symlink integration on disk (capability-checked without elevating or changing OS settings)",
+  { skip: process.platform !== "win32" ? "Windows file symlink disk test requires win32 host" : false },
+  (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "whichfile-fzymlink-"));
   try {
     const entriesDir = path.join(tmp, "entries");
@@ -583,3 +877,91 @@ test("real file symlink integration on disk (capability-checked without elevatin
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+
+test("mixed file-ID availability inherits confirmed identity through equal canonical script paths", () => {
+  const entries = {};
+  for (const [dir, ino, realPath] of [
+    ["a", 101n, "C:\\physical\\first.js"],
+    ["b", 202n, "C:\\physical\\second.js"],
+    ["c", 0n, "C:\\physical\\first.js"],
+  ]) {
+    entries[`C:\\${dir}\\example.cmd`] = { kind: "file", bytes: GOLDEN_CMD_BYTES };
+    entries[`C:\\${dir}\\node_modules\\example\\bin\\cli.js`] = {
+      kind: "file", bytes: "// inert\n", ino, realPath,
+    };
+  }
+  const vfs = createVirtualFs({ entries });
+  const report = analyzeQuery({
+    query: { mode: "name", value: "example" }, workingDirectory: "C:\\",
+    env: { PATH: "C:\\a;C:\\b;C:\\c", PATHEXT: ".CMD" }, ...vfs,
+  });
+  assert.equal(report.exitCode, 0);
+  assert.equal(report.coverage.complete, true);
+  assert.equal(report.targetGroups.length, 2);
+  assert.equal(report.candidates[0].targetGroupId, report.candidates[2].targetGroupId);
+  assert.notEqual(report.candidates[0].targetGroupId, report.candidates[1].targetGroupId);
+  assert.ok(report.findings.some((f) => f.reasonCode === "multiple-targets"));
+
+  // Without equal canonical-path evidence, keep the unknown identity unresolved.
+  entries["C:\\c\\node_modules\\example\\bin\\cli.js"].realPath = "C:\\physical\\unknown.js";
+  const uncertain = analyzeQuery({
+    query: { mode: "name", value: "example" }, workingDirectory: "C:\\",
+    env: { PATH: "C:\\a;C:\\b;C:\\c", PATHEXT: ".CMD" },
+    ...createVirtualFs({ entries }),
+  });
+  assert.equal(uncertain.exitCode, 2);
+  assert.ok(uncertain.coverage.reasons.includes("identity-unresolved"));
+});
+
+test(
+  "Windows descriptor read detects same-size wrapper changes after lstat and before open",
+  { skip: process.platform !== "win32" ? "Windows disk inspection regression requires win32 host" : false },
+  () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "whichfile-stale-stat-"));
+    try {
+      const file = path.join(tmp, "example.cmd");
+      fs.writeFileSync(file, GOLDEN_CMD_BYTES);
+      const adapter = createRealInspectionFs();
+      const expected = adapter.lstat(file);
+      assert.equal(expected.ok, true);
+      fs.writeFileSync(file, Buffer.alloc(GOLDEN_CMD_BYTES.length, 0x20));
+      const changedTime = new Date(Number(expected.mtimeNs / 1000000n) + 5000);
+      fs.utimesSync(file, changedTime, changedTime);
+      const result = adapter.readBoundedFile(file, 65536, 4194304, expected);
+      assert.equal(result.ok, false);
+      assert.equal(result.reasonCode, "filesystem-changed");
+      assert.equal(result.bytesConsumed, 0);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+);
+
+
+test(
+  "Windows descriptor read accounts for bytes consumed before an I/O error",
+  { skip: process.platform !== "win32" ? "Windows disk inspection regression requires win32 host" : false },
+  (t) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "whichfile-read-error-"));
+    try {
+      const file = path.join(tmp, "large.cmd");
+      fs.writeFileSync(file, Buffer.alloc(20000, 0x20));
+      const adapter = createRealInspectionFs();
+      const expected = adapter.lstat(file);
+      const originalRead = fs.readSync;
+      let calls = 0;
+      const mocked = t.mock.method(fs, "readSync", (...args) => {
+        if (calls++ > 0) throw Object.assign(new Error("synthetic read error"), { code: "EIO" });
+        return originalRead(...args);
+      });
+      const result = adapter.readBoundedFile(file, 65536, 4194304, expected);
+      mocked.mock.restore();
+      assert.equal(result.ok, false);
+      assert.equal(result.reasonCode, "read-failed");
+      assert.equal(result.bytesConsumed, 16384);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+);

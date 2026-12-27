@@ -12,12 +12,24 @@ Inspect Windows command launchers and trace supported wrappers without running t
 - It does not simulate PowerShell aliases, functions, cmdlets, profiles, execution policy, Windows Registry `App Paths`, or CMD association rules. Candidates are reported as `PATHEXT` matches, `PowerShell script` supplements, `extensionless file` matches, or `explicit file` entries rather than claiming a single shell winner.
 - Dynamic wrappers (such as Node's built-in `npm.cmd` and `npx.cmd` that execute `npm-prefix.js` to compute paths at runtime) do not match a static template and are reported as `unresolved` (`template-mismatch`).
 
-See [docs/supported-wrappers.md](docs/supported-wrappers.md) for the exact grammar and template catalog.
+See [docs/supported-wrappers.md](docs/supported-wrappers.md) for the exact grammar and template catalog. See [discovery and physical identity](docs/discovery-and-identity.md) for PATH alias handling and script grouping.
 
 ## Requirements
 
 - Windows (`win32`) for CLI inspection (`--help`, `--version`, and pure parser/policy unit tests also run on Linux).
 - Node.js `>= 22.0.0` (ES modules, standard library only, zero runtime dependencies).
+
+## Run locally
+
+From a source checkout on Windows with Node.js 22 or newer:
+
+```powershell
+node bin/whichfile.mjs --help
+node bin/whichfile.mjs node
+node bin/whichfile.mjs --file 'C:\tools\example.cmd' --json
+```
+
+No dependency installation is required. The package remains private during release preparation; no npm release is available from this repository yet. The intended repository is DanenLarping333/whichfile.
 
 ## Usage
 
@@ -92,7 +104,7 @@ If `node_modules\example\bin\cli.js` is deleted, `whichfile` reports `[error] ta
 
 ## Running tests
 
-Run the unit, contract, and Windows integration tests without touching fixture files as executable tests:
+Run the portable parser, policy, contract, and CLI tests plus Windows disk integration tests. On non-Windows hosts, disk integration tests report explicit skips. Fixtures are read as inert data:
 
 ```bash
 npm test
@@ -102,6 +114,6 @@ node --test "test/*.test.mjs"
 
 ## License and upstream attribution
 
-This package is currently marked `"private": true` while final package naming and project-wide licensing are pending owner selection.
+Original code and documentation are licensed under [MIT](LICENSE), Copyright (c) 2026 Danen. Pinned npm-derived portions retain their ISC notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The package remains `"private": true` until npm publication is explicitly authorized.
 
-Test fixtures and pinned npm template structures under `test/fixtures/` are derived from [`npm/cmd-shim`](https://github.com/npm/cmd-shim) `v9.0.2` (commit `7667c245e7d9259b5f88b77fb71b497ffcc26976`), Copyright (c) npm, Inc. and Contributors, distributed under the ISC License. See `test/fixtures/LICENSE` and `test/fixtures/provenance.json`.
+Test fixtures and pinned npm template structures under `test/fixtures/` are derived from [`npm/cmd-shim`](https://github.com/npm/cmd-shim) `v9.0.2` (commit `7667c245e7d9259b5f88b77fb71b497ffcc26976`), Copyright (c) npm, Inc. and Contributors, distributed under the ISC License. The source checkout includes `test/fixtures/LICENSE` and `test/fixtures/provenance.json`; the minimal runtime tarball includes the complete ISC notice in `THIRD_PARTY_NOTICES.md`.

@@ -50,6 +50,13 @@ function buildSyntheticDiscoveryFs(model = {}) {
       const code = Object.prototype.hasOwnProperty.call(dirStatuses, dirPath)
         ? dirStatuses[dirPath]
         : defaultDirStatus;
+      if (code && typeof code === "object") {
+        return {
+          status: code.status || "directory",
+          identityKey: code.identityKey ?? null,
+          entries: code.entries ?? null,
+        };
+      }
       return mapDirCode(code);
     },
     probeCandidateInDirectory(dirRecord, fileName) {
@@ -62,10 +69,10 @@ function buildSyntheticDiscoveryFs(model = {}) {
   };
 }
 
-test("conforms to all 35 authored PATH/PATHEXT discovery policy scenarios", () => {
+test("conforms to all 36 authored PATH/PATHEXT discovery policy scenarios", () => {
   const doc = JSON.parse(fs.readFileSync(SCENARIOS_PATH, "utf8"));
   assert.equal(doc.outputContractVersion, 2);
-  assert.equal(doc.cases.length, 35);
+  assert.equal(doc.cases.length, 36);
 
   for (const scenario of doc.cases) {
     const fsModel = buildSyntheticDiscoveryFs(scenario.input.filesystemModel);
@@ -168,6 +175,14 @@ test("conforms to all 35 authored PATH/PATHEXT discovery policy scenarios", () =
       );
     }
 
+    if (exp.candidateProjection !== undefined) {
+      assert.deepEqual(
+        res.candidates.map((c) => ({ path: c.path, pathIndices: c.origins.map((o) => o.pathIndex) })),
+        exp.candidateProjection,
+        `${scenario.id}: invocation contexts or origins changed`
+      );
+    }
+
     if (exp.retainedCandidates !== undefined) {
       assert.equal(
         res.candidates.length,
@@ -233,7 +248,44 @@ test("conforms to all 35 authored PATH/PATHEXT discovery policy scenarios", () =
   }
 });
 
-test("real filesystem discovery ignores directories named like commands and orders origins deterministically", () => {
+test("portable discovery ignores directories named like commands and orders repeated identical PATH origins", () => {
+  const fsModel = buildSyntheticDiscoveryFs({
+    directories: {
+      "C:\\dirA": "directory",
+      "C:\\dirB": "directory",
+    },
+    candidateFiles: [
+      "C:\\dirB\\demo",
+      "C:\\dirB\\demo.CMD",
+      "C:\\dirB\\demo.PS1",
+    ],
+  });
+
+  const res = discoverCandidates({
+    query: { mode: "name", value: "demo" },
+    workingDirectory: "C:\\work",
+    env: {
+      PATH: "C:\\dirA;C:\\dirB;C:\\dirB",
+      PATHEXT: ".EXE;.CMD",
+    },
+    fsAdapter: fsModel,
+  });
+
+  assert.equal(res.discoveryCoverage.complete, true);
+  assert.equal(res.candidates.length, 3);
+  assert.equal(res.candidates[0].path, "C:\\dirB\\demo");
+  assert.equal(res.candidates[1].path, "C:\\dirB\\demo.CMD");
+  assert.equal(res.candidates[2].path, "C:\\dirB\\demo.PS1");
+  assert.deepEqual(res.candidates[1].origins, [
+    { source: "path", pathIndex: 1, extensionSource: "pathext", pathextIndex: 1 },
+    { source: "path", pathIndex: 2, extensionSource: "pathext", pathextIndex: 1 },
+  ]);
+});
+
+test(
+  "real Windows filesystem discovery ignores directories named like commands and orders origins deterministically",
+  { skip: process.platform !== "win32" ? "Windows disk discovery integration requires win32 host" : false },
+  () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "whichfile-disc-"));
   try {
     const dirA = path.join(tmp, "dirA");
@@ -278,4 +330,41 @@ test("real filesystem discovery ignores directories named like commands and orde
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("regression P1: distinct PATH entries sharing physical directory identity preserve distinct invocation directories", () => {
+  const fsModel = buildSyntheticDiscoveryFs({
+    directories: {
+      "C:\\a\\bin": { status: "directory", identityKey: "C:\\storage\\bin" },
+      "C:\\b\\bin": { status: "directory", identityKey: "C:\\storage\\bin" },
+    },
+    candidateFiles: [
+      "C:\\a\\bin\\example.CMD",
+      "C:\\b\\bin\\example.CMD",
+    ],
+  });
+
+  const res = discoverCandidates({
+    query: { mode: "name", value: "example" },
+    workingDirectory: "C:\\work",
+    env: {
+      PATH: "C:\\a\\bin;C:\\b\\bin;C:\\a\\bin\\.",
+      PATHEXT: ".CMD",
+    },
+    fsAdapter: fsModel,
+  });
+
+  assert.equal(res.discoveryCoverage.complete, true);
+  assert.deepEqual(res.diagnostics.directories, ["C:\\a\\bin", "C:\\b\\bin"]);
+  assert.deepEqual(res.diagnostics.directoryOrigins, [[0, 2], [1]]);
+  assert.equal(res.candidates.length, 2);
+  assert.equal(res.candidates[0].path, "C:\\a\\bin\\example.CMD");
+  assert.deepEqual(res.candidates[0].origins, [
+    { source: "path", pathIndex: 0, extensionSource: "pathext", pathextIndex: 0 },
+    { source: "path", pathIndex: 2, extensionSource: "pathext", pathextIndex: 0 },
+  ]);
+  assert.equal(res.candidates[1].path, "C:\\b\\bin\\example.CMD");
+  assert.deepEqual(res.candidates[1].origins, [
+    { source: "path", pathIndex: 1, extensionSource: "pathext", pathextIndex: 0 },
+  ]);
 });

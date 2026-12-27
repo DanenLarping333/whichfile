@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { DISCOVERY_LIMITS, discoverCandidates } from "./discover.mjs";
 import {
+  describeDynamicNpmLauncher,
   isSupportedWrapperExtension,
   normalizeDispatchExtension,
   parseWrapperBytes,
@@ -1247,7 +1248,9 @@ export function analyzeQuery({
           reasonCode: parsed.reasonCode,
           level: "incomplete",
           stage: "parser",
-          message: describeReasonMessage(parsed.reasonCode),
+          message: (parsed.reasonCode === "template-mismatch"
+            ? describeDynamicNpmLauncher(readRes.bytes, currentDispatchExt)
+            : null) || describeReasonMessage(parsed.reasonCode),
           candidateId: cid,
           nodeIds: [rejNode.id],
           path: currentPhysicalPath,

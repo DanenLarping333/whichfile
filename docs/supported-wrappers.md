@@ -57,3 +57,18 @@ Rules:
 - **Option A runtime fallback**: when a recognized npm shim's local `node.exe` is definitively absent (`ENOENT`), the statically selected bare `node` / `node.exe` fallback is recorded as `status: "external"` (`reasonCode: "runtime-external"`, `level: "info"`). Bare fallback resolution is outside static scope and does not mark coverage partial, allowing healthy global shims to exit `0` and shims with missing script targets to exit `1`.
 
 Distinct PATH directory aliases retain separate invocation contexts, including directory junctions. Script grouping uses physical file identity independently. See [discovery and physical identity](discovery-and-identity.md).
+
+## Dynamic npm-prefix diagnostics
+
+For a rejected `.cmd` or `.ps1` wrapper, the inspector can identify the structural combination of an `NPM_PREFIX_JS` assignment ending in `npm-prefix.js`, the runtime prefix lookup (`FOR /F` in `.cmd` or `$NPM_PREFIX=(& $NODE_EXE $NPM_PREFIX_JS)` in `.ps1`), and dispatch through `NPM_CLI_JS` or `NPX_CLI_JS`. This adds a human-readable explanation to the existing `template-mismatch` finding message. It does not recognize a new template or infer a script/runtime target. A filename or a comment merely mentioning `npm-prefix.js` is not enough. All decoding and bounded-read rules still apply.
+
+The text diagnosis counts confirmed script target groups, identifies the first confirmed broken hop (`missing`, `not-a-file`, `cycle`) in candidate order, and falls back to an `error`-level runtime finding when the broken runtime is on a separate branch. Unsupported/incomplete launchers are reported under `Coverage: partial (...)` rather than as broken chains, and an external runtime under Option A is not a break. Formatting the diagnosis does not mutate the JSON report.
+
+## Additional package-manager templates: deferred to v0.2
+
+Research performed on 2026-12-27:
+
+- The older [pnpm/cmd-shim repository](https://github.com/pnpm/cmd-shim) is archived. Its inspected revision is [8e0d7bfd91465cf772205eaf41f932d0468fae37](https://github.com/pnpm/cmd-shim/commit/8e0d7bfd91465cf772205eaf41f932d0468fae37). The [package metadata](https://github.com/pnpm/cmd-shim/blob/8e0d7bfd91465cf772205eaf41f932d0468fae37/package.json) identifies `@zkochan/cmd-shim` version `9.0.8`, licensed BSD-2-Clause; see its [license](https://github.com/pnpm/cmd-shim/blob/8e0d7bfd91465cf772205eaf41f932d0468fae37/LICENSE).
+- The inspected [pnpm project-aware shim documentation](https://github.com/pnpm/pnpm/blob/fb81389739ee6a597ea6e1c6c4dc699ae6d91ddd/pnpm/docs/cli/shim.md) describes a newer feature family, including native Windows executable shims since v12.3.0 instead of the earlier `.cmd`/`.ps1` pair for those project-aware global commands. That is not the same scope as the archived text shim generator.
+
+Decision: defer new pnpm text templates to v0.2. A package-manager name alone does not identify one stable text grammar. Adding a legacy template now without selecting a precise supported generation/version, licensed fixture capture, independent byte reproduction, and an adversarial negative corpus would expand the MVP's claims prematurely. No pnpm source or fixtures were vendored, no new TemplateId was added, and the existing frozen fixture catalog is unchanged. Native `.exe` dispatch remains a native terminal within the existing static scope; it is not decoded as a shim.

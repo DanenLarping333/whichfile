@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { runCli } from "../bin/whichfile.mjs";
+import { parseCliArguments, runCli } from "../bin/whichfile.mjs";
 import { analyzeQuery, buildFatalReport } from "../src/inspect.mjs";
 import { formatJsonReport, formatTextReport } from "../src/report.mjs";
 
@@ -709,3 +709,226 @@ test(
     }
   }
 );
+
+test("test scripts use an explicit allowlist and never discover fixture JavaScript", () => {
+  const command = "node --test test/wrappers.test.mjs test/discover.test.mjs test/inspect.test.mjs test/cli.test.mjs";
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
+  assert.equal(pkg.scripts.test, command);
+  const workflow = fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
+  assert.ok(workflow.includes(`run: ${command}`));
+});
+
+test("CLI ends option parsing with -- and accepts literal leading-dash file paths", () => {
+  assert.deepEqual(parseCliArguments(["--json", "--", "--help"]), {
+    kind: "query", jsonMode: true, query: { mode: "name", value: "--help" },
+  });
+  const literalPath = "-tool name & [literal] %!#++.cmd";
+  assert.deepEqual(parseCliArguments(["--json", "--file", "--", literalPath]), {
+    kind: "query", jsonMode: true, query: { mode: "file", value: literalPath },
+  });
+  assert.deepEqual(parseCliArguments(["--", "--json"]), {
+    kind: "query", jsonMode: false, query: { mode: "name", value: "--json" },
+  });
+  for (const argv of [["--file", "--"], ["--json", "--file", "--", literalPath, "extra"], ["--file", "--json"], ["--", "tool", "extra"], ["--help", "--"], ["--version", "--"]]) {
+    assert.equal(parseCliArguments(argv).kind, "fatal");
+  }
+  const leadingDashWithoutSeparator = parseCliArguments(["--file", "--foo.cmd"]);
+  assert.equal(leadingDashWithoutSeparator.kind, "fatal");
+  assert.match(leadingDashWithoutSeparator.message, /--file -- <path>/);
+});
+
+test("CLI drains a large delayed JSON stdout pipe before setting its exit code", () => {
+  const launcher = `
+    import { pathToFileURL } from 'node:url';
+    const cli = process.argv[1];
+    process.argv = [process.execPath, cli, '--json', '--file', 'C:\\\\__whichfile_pipe_probe__\\\\' + 'x'.repeat(256 * 1024) + '.cmd'];
+    const write = process.stdout.write.bind(process.stdout);
+    process.stdout.write = (...args) => { setTimeout(() => write(...args), 20); return true; };
+    await import(pathToFileURL(cli).href);
+  `;
+  const result = spawnSync(process.execPath, ["--input-type=module", "--eval", launcher, CLI_PATH], {
+    encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 20000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.stderr, "");
+  assert.ok(Buffer.byteLength(result.stdout) > 256 * 1024);
+  assert.ok(result.stdout.endsWith("\n"));
+  assert.equal(result.stdout.trimEnd().split("\n").length, 1);
+  const report = JSON.parse(result.stdout);
+  assertValidContractV2Report(report);
+  assert.equal(report.exitCode, result.status);
+  assert.ok(report.query.value.endsWith("x".repeat(256 * 1024) + ".cmd"));
+});
+
+test("Windows --file preserves spaces and shell metacharacters without executing the launcher", {
+  skip: process.platform !== "win32" ? "Windows explicit file paths require win32 host" : false,
+}, () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "whichfile-literal-path-"));
+  try {
+    const name = "-tool name & [literal] %!#++.cmd";
+    fs.writeFileSync(path.join(tmp, name), fs.readFileSync(path.join(FIXTURES_DIR, "variants", "negative", "cmd-execution-marker.cmd")));
+    for (const args of [["--json", "--file", "--", name], ["--file", path.join(tmp, name), "--json"]]) {
+      const result = spawnSync(process.execPath, [CLI_PATH, ...args], { cwd: tmp, encoding: "utf8" });
+      assert.equal(result.status, 2);
+      assert.equal(result.stderr, "");
+      const report = JSON.parse(result.stdout);
+      assertValidContractV2Report(report);
+      assert.equal(report.query.value, args.includes("--") ? name : path.join(tmp, name));
+      assert.equal(report.candidates[0].path, path.join(tmp, name));
+      assert.equal(fs.existsSync(path.join(tmp, "WHICHFILE_FIXTURE_EXECUTED")), false);
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("text diagnosis counts candidates and script target groups and locates the first broken hop", () => {
+  const cwd = "C:\\work";
+  const entries = {
+    "C:\\work\\one\\tool.cmd": { bytes: GOLDEN_CMD_BYTES, ino: 1n },
+    "C:\\work\\one\\tool.ps1": { bytes: GOLDEN_PS1_BYTES, ino: 2n },
+    "C:\\work\\one\\node_modules\\example\\bin\\cli.js": { bytes: "// inert\n", ino: 3n },
+    "C:\\work\\two\\tool.cmd": { bytes: GOLDEN_CMD_BYTES, ino: 4n },
+    "C:\\work\\two\\node_modules\\example\\bin\\cli.js": { bytes: "// inert\n", ino: 5n },
+    "C:\\work\\broken.cmd": { bytes: 'call "%~dp0missing.cmd" %*\r\n', ino: 6n },
+    "C:\\work\\runtime\\tool.cmd": { bytes: GOLDEN_CMD_BYTES, ino: 7n },
+    "C:\\work\\runtime\\node_modules\\example\\bin\\cli.js": { bytes: "// inert\n", ino: 8n },
+    "C:\\work\\runtime\\node.exe": { kind: "directory" },
+    "C:\\work\\masked\\tool": { bytes: "#!/bin/sh\necho hi\n", ino: 9n },
+    "C:\\work\\masked\\tool.cmd": { bytes: GOLDEN_CMD_BYTES, ino: 10n },
+  };
+  const cases = [
+    { query: { mode: "name", value: "tool" }, env: { PATH: "C:\\work\\one", PATHEXT: ".CMD" }, count: /Diagnosis: 2 launcher candidates; 1 distinct script target group\./, broken: /First broken chain: none detected\./, cov: /Coverage: complete \(within static scope\)/, code: 0 },
+    { query: { mode: "name", value: "tool" }, env: { PATH: "C:\\work\\one;C:\\work\\two", PATHEXT: ".CMD" }, count: /Diagnosis: 3 launcher candidates; 2 distinct script target groups\./, broken: /First broken chain: none detected\./, cov: /Coverage: complete \(within static scope\)/, code: 0 },
+    { query: { mode: "file", value: "broken.cmd" }, count: /Diagnosis: 1 launcher candidate; 0 distinct script target groups\./, broken: /First broken chain: \[c1\] hop 1: C:\\work\\missing\.cmd \(path-not-found\)/, cov: /Coverage: complete \(within static scope\)/, code: 1 },
+    { query: { mode: "file", value: "runtime\\tool.cmd" }, count: /Diagnosis: 1 launcher candidate; 1 distinct script target group\./, broken: /First broken chain: \[c1\] runtime: C:\\work\\runtime\\node\.exe \(not-a-file\)/, cov: /Coverage: complete \(within static scope\)/, code: 1 },
+    { query: { mode: "name", value: "absent" }, env: { PATH: "C:\\work\\one", PATHEXT: ".CMD" }, count: /Diagnosis: 0 launcher candidates; 0 distinct script target groups\./, broken: /First broken chain: none detected\./, cov: /Coverage: complete \(within static scope\)/, code: 1 },
+    { query: { mode: "name", value: "tool" }, env: { PATH: "C:\\work\\masked", PATHEXT: ".CMD" }, count: /Diagnosis: 2 launcher candidates; 0 distinct script target groups\./, broken: /First broken chain: \[c2\] hop 1: C:\\work\\masked\\node_modules\\example\\bin\\cli\.js \(path-not-found\)/, cov: /Coverage: partial \(unsupported-file-type\)/, code: 2 },
+  ];
+  for (const c of cases) {
+    const report = analyzeQuery({ query: c.query, workingDirectory: cwd, env: c.env, ...createCliVirtualFs({ entries }) });
+    const jsonBefore = formatJsonReport(report);
+    const text = formatTextReport(report);
+    assert.match(text, c.count);
+    assert.match(text, c.broken);
+    assert.match(text, c.cov);
+    assert.equal(report.exitCode, c.code);
+    assert.equal(formatJsonReport(report), jsonBefore, "Text formatting must not mutate Contract v2 data");
+    assertValidContractV2Report(report);
+  }
+});
+
+test("dynamic npm and npx launchers explain npm-prefix.js lookup without inferring targets", () => {
+  for (const command of ["npm", "npx"]) {
+    const cliVar = command.toUpperCase() + "_CLI_JS";
+    const bytes = Buffer.from([
+      "@ECHO OFF",
+      'SET "NPM_PREFIX_JS=%~dp0\\node_modules\\npm\\bin\\npm-prefix.js"',
+      'FOR /F "delims=" %%F IN (\'CALL "%NODE_EXE%" "%NPM_PREFIX_JS%"\') DO (',
+      `  SET "${cliVar}=%%F\\node_modules\\npm\\bin\\${command}-cli.js"`,
+      ")",
+      `"%NODE_EXE%" "%${cliVar}%" %*`,
+      "",
+    ].join("\r\n"));
+    const launcher = `C:\\work\\${command}.cmd`;
+    const report = analyzeQuery({ query: { mode: "file", value: launcher }, workingDirectory: "C:\\work", ...createCliVirtualFs({ entries: { [launcher]: { bytes } } }) });
+    assertValidContractV2Report(report);
+    assert.equal(report.exitCode, 2);
+    assert.deepEqual(report.coverage.reasons, ["template-mismatch"]);
+    assert.equal(report.candidates[0].scriptTarget.path, null);
+    assert.equal(report.candidates[0].runtime.status, "unresolved");
+    assert.equal(report.nodes[0].templateId, null);
+    const text = formatTextReport(report);
+    assert.match(text, /Matches dynamic npm\/npx launcher pattern/);
+    assert.match(text, /npm-prefix\.js runtime prefix lookup/);
+    assert.match(text, /selected script and runtime are not inferred/);
+    assert.match(text, /Coverage: partial \(template-mismatch\)/);
+    assert.match(text, /First broken chain: none detected\./);
+  }
+  const pathOnly = "C:\\work\\npm.cmd";
+  const unrelated = analyzeQuery({ query: { mode: "file", value: pathOnly }, workingDirectory: "C:\\work", ...createCliVirtualFs({ entries: { [pathOnly]: { bytes: "@echo off\r\nREM npm-prefix.js\r\necho custom\r\n" } } }) });
+  assert.doesNotMatch(formatTextReport(unrelated), /Matches dynamic npm\/npx launcher pattern/);
+
+  for (const command of ["npm", "npx"]) {
+    const cliVar = command.toUpperCase() + "_CLI_JS";
+    const ps1Bytes = Buffer.from([
+      "#!/usr/bin/env pwsh",
+      '$NODE_EXE="$PSScriptRoot/node.exe"',
+      '$NPM_PREFIX_JS="$PSScriptRoot/node_modules/npm/bin/npm-prefix.js"',
+      `$${cliVar}="$PSScriptRoot/node_modules/npm/bin/${command}-cli.js"`,
+      "$NPM_PREFIX=(& $NODE_EXE $NPM_PREFIX_JS)",
+      `  & $NODE_EXE $${cliVar} $args`,
+      "",
+    ].join("\r\n"));
+    const launcher = `C:\\work\\${command}.ps1`;
+    const report = analyzeQuery({ query: { mode: "file", value: launcher }, workingDirectory: "C:\\work", ...createCliVirtualFs({ entries: { [launcher]: { bytes: ps1Bytes } } }) });
+    assertValidContractV2Report(report);
+    assert.equal(report.exitCode, 2);
+    assert.deepEqual(report.coverage.reasons, ["template-mismatch"]);
+    assert.equal(report.candidates[0].scriptTarget.path, null);
+    assert.equal(report.candidates[0].runtime.status, "unresolved");
+    assert.equal(report.nodes[0].templateId, null);
+    const text = formatTextReport(report);
+    assert.match(text, /Matches dynamic npm\/npx launcher pattern/);
+    assert.match(text, /npm-prefix\.js runtime prefix lookup/);
+    assert.match(text, /First broken chain: none detected\./);
+  }
+  const ps1CommentOnly = "C:\\work\\npm.ps1";
+  const unrelatedPs1 = analyzeQuery({ query: { mode: "file", value: ps1CommentOnly }, workingDirectory: "C:\\work", ...createCliVirtualFs({ entries: { [ps1CommentOnly]: { bytes: '# $NPM_PREFIX_JS="$PSScriptRoot/npm-prefix.js"\r\n# $NPM_PREFIX=(& $NODE_EXE $NPM_PREFIX_JS)\r\n# & $NODE_EXE $NPM_CLI_JS $args\r\nWrite-Host "custom"\r\n' } } }) });
+  assert.doesNotMatch(formatTextReport(unrelatedPs1), /Matches dynamic npm\/npx launcher pattern/);
+});
+
+test("CLI drains a real OS stdout pipe >256 KiB under reader backpressure", async () => {
+  const launcher = `
+    import { pathToFileURL } from 'node:url';
+    const cli = process.argv[1];
+    process.argv = [process.execPath, cli, '--json', '--file', 'C:\\\\__whichfile_real_pipe__\\\\' + 'p'.repeat(260 * 1024) + '.cmd'];
+    await import(pathToFileURL(cli).href);
+  `;
+  const child = spawn(process.execPath, ["--input-type=module", "--eval", launcher, CLI_PATH], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  child.stdout.pause();
+  const stdoutChunks = [];
+  const stderrChunks = [];
+  child.stderr.on("data", (chunk) => stderrChunks.push(chunk));
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  child.stdout.on("data", (chunk) => stdoutChunks.push(chunk));
+  child.stdout.resume();
+  const [exitCode, signal] = await new Promise((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", (code, sig) => resolve([code, sig]));
+  });
+  assert.equal(signal, null);
+  assert.equal(Buffer.concat(stderrChunks).toString("utf8"), "");
+  const stdout = Buffer.concat(stdoutChunks).toString("utf8");
+  assert.ok(Buffer.byteLength(stdout) > 256 * 1024);
+  assert.ok(stdout.endsWith("\n"));
+  assert.equal(stdout.trimEnd().split("\n").length, 1);
+  const report = JSON.parse(stdout);
+  assertValidContractV2Report(report);
+  assert.equal(report.exitCode, exitCode);
+});
+
+test("CLI handles a broken stdout pipe (EPIPE) without raw traceback or exit 1", async () => {
+  const launcher = `
+    import { pathToFileURL } from 'node:url';
+    const cli = process.argv[1];
+    process.argv = [process.execPath, cli, '--json', '--file', 'C:\\\\__whichfile_epipe__\\\\' + 'e'.repeat(512 * 1024) + '.cmd'];
+    await import(pathToFileURL(cli).href);
+  `;
+  const child = spawn(process.execPath, ["--input-type=module", "--eval", launcher, CLI_PATH], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const stderrChunks = [];
+  child.stderr.on("data", (chunk) => stderrChunks.push(chunk));
+  child.stdout.destroy();
+  const [exitCode, signal] = await new Promise((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", (code, sig) => resolve([code, sig]));
+  });
+  assert.equal(signal, null);
+  const stderr = Buffer.concat(stderrChunks).toString("utf8");
+  assert.doesNotMatch(stderr, /Error:\s*EPIPE|Unhandled 'error' event|at\s+Socket\._write|at\s+WriteWrap/i);
+  assert.equal(exitCode, 3, `Expected exit 3 on broken stdout pipe, got ${exitCode} (stderr=${stderr})`);
+});

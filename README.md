@@ -12,7 +12,7 @@ Inspect Windows command launchers and trace supported wrappers without running t
 - It does not simulate PowerShell aliases, functions, cmdlets, profiles, execution policy, Windows Registry `App Paths`, or CMD association rules. Candidates are reported as `PATHEXT` matches, `PowerShell script` supplements, `extensionless file` matches, or `explicit file` entries rather than claiming a single shell winner.
 - Dynamic wrappers (such as Node's built-in `npm.cmd` and `npx.cmd` that execute `npm-prefix.js` to compute paths at runtime) do not match a static template and are reported as `unresolved` (`template-mismatch`).
 
-See [docs/supported-wrappers.md](docs/supported-wrappers.md) for the exact grammar and template catalog. See [discovery and physical identity](docs/discovery-and-identity.md) for PATH alias handling and script grouping.
+See [docs/supported-wrappers.md](docs/supported-wrappers.md) for the exact grammar and template catalog. See [discovery and physical identity](docs/discovery-and-identity.md) for PATH alias handling and script grouping. Measured comparisons with where.exe and Get-Command are in [real Windows cases](docs/real-world-cases.md).
 
 ## Requirements
 
@@ -36,6 +36,8 @@ No dependency installation is required. The package remains private during relea
 ```text
 whichfile <name> [--json]
 whichfile --file <path> [--json]
+whichfile --json -- <name>
+whichfile --json --file -- <path>
 whichfile --help
 whichfile --version
 ```
@@ -43,6 +45,9 @@ whichfile --version
 - `<name>` searches `PATH` directories for a single command basename. Names containing `\` or `/` are rejected; use `--file <path>` for file paths.
 - `--file <path>` inspects one launcher path directly (relative paths resolve against the current working directory).
 - `--json` writes a single Contract v2 JSON object (`schemaVersion: 2`) followed by `LF` to `stdout`.
+- `--` ends option parsing. Put flags before it; use `--json --file -- '-tool name & [literal] %!#++.cmd'` in PowerShell for a leading-dash file path. Shell quoting and CMD percent expansion still belong to the invoking shell; whichfile never evaluates the path as shell code.
+- Text reports begin with a three-line diagnosis: candidate count, confirmed distinct script target-group count, first broken chain location if detected, and coverage. Native executables and unknown targets do not create script target groups.
+- JSON fields, reason codes, and Option A runtime behavior remain Contract v2. Dynamic npm-prefix launcher findings have a more specific message, while their unsupported status and unknown target/runtime remain unchanged.
 
 ## Examples
 
@@ -52,8 +57,9 @@ Inspecting a directory containing an npm `.cmd` and `.ps1` shim pair pointing to
 $ node bin/whichfile.mjs example
 Command: example (mode: name)
 Working directory: C:\demo
+Diagnosis: 2 launcher candidates; 1 distinct script target group.
+First broken chain: none detected.
 Coverage: complete (within static scope)
-Launcher candidates: 2
 
 [c1] C:\demo\bin\example.cmd
   Discovery: PATH[0], PATHEXT[3] match
@@ -109,8 +115,10 @@ Run the portable parser, policy, contract, and CLI tests plus Windows disk integ
 ```bash
 npm test
 # or directly:
-node --test "test/*.test.mjs"
+node --test test/wrappers.test.mjs test/discover.test.mjs test/inspect.test.mjs test/cli.test.mjs
 ```
+
+To refresh the Windows evidence document using only discovery metadata and static inspection, run `node scripts/capture-real-world-cases.mjs` on Windows. The utility uses disposable child-process PATH overrides and never launches an inspected command.
 
 ## License and upstream attribution
 

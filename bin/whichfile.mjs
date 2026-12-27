@@ -1,5 +1,7 @@
 #!/usr/bin/env node
+import path from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 import { analyzeQuery, buildFatalReport } from "../src/inspect.mjs";
 import { formatJsonReport, formatTextReport } from "../src/report.mjs";
 
@@ -8,6 +10,8 @@ export const VERSION = "0.1.0";
 const HELP_TEXT = `Usage:
   whichfile <name> [--json]
   whichfile --file <path> [--json]
+  whichfile --json -- <name>
+  whichfile --json --file -- <path>
   whichfile --help
   whichfile --version
 
@@ -18,6 +22,7 @@ Modes:
   --file <path>   Inspect a single launcher path directly
 
 Options:
+  --              End option parsing (use --file -- <path> for leading-dash paths)
   --json          Emit a single Contract v2 JSON report object on stdout
   --help          Show this help text and exit 0
   --version       Show version and exit 0
@@ -37,10 +42,15 @@ export function parseCliArguments(argv) {
   let fileValue = null;
   const positionals = [];
   const unknownFlags = [];
+  let afterDoubleDash = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === "--json") {
+    if (afterDoubleDash) {
+      positionals.push(arg);
+    } else if (arg === "--") {
+      afterDoubleDash = true;
+    } else if (arg === "--json") {
       jsonMode = true;
     } else if (arg === "--help") {
       helpFlag = true;
@@ -48,7 +58,14 @@ export function parseCliArguments(argv) {
       versionFlag = true;
     } else if (arg === "--file") {
       fileFlagCount += 1;
-      if (i + 1 < argv.length && !argv[i + 1].startsWith("-")) {
+      if (argv[i + 1] === "--") {
+        afterDoubleDash = true;
+        i += 1;
+        if (i + 1 < argv.length) {
+          fileValue = argv[i + 1];
+          i += 1;
+        }
+      } else if (i + 1 < argv.length && !argv[i + 1].startsWith("-")) {
         fileValue = argv[i + 1];
         i += 1;
       }
@@ -60,6 +77,14 @@ export function parseCliArguments(argv) {
   }
 
   if (unknownFlags.length > 0) {
+    if (fileFlagCount === 1 && fileValue === null) {
+      return {
+        kind: "fatal",
+        jsonMode,
+        reasonCode: "invalid-arguments",
+        message: "--file requires a file path; use '--file -- <path>' for paths starting with '-'.",
+      };
+    }
     return {
       kind: "fatal",
       jsonMode,
@@ -73,7 +98,8 @@ export function parseCliArguments(argv) {
       (helpFlag && versionFlag) ||
       jsonMode ||
       fileFlagCount > 0 ||
-      positionals.length > 0
+      positionals.length > 0 ||
+      afterDoubleDash
     ) {
       return {
         kind: "fatal",
@@ -288,23 +314,23 @@ export function runCli({
   }
 }
 
-const isMain =
-  process.argv[1] &&
-  import.meta.url.endsWith(
-    encodeURI(process.argv[1].replace(/\\/g, "/")).replace(/^file:\/+/, "")
-  );
-
 // Reliable direct-execution guard across Windows drive paths and POSIX paths
-import { fileURLToPath } from "node:url";
-import path from "node:path";
-
 if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))
 ) {
+  let streamFailed = false;
+  const onStreamError = () => {
+    streamFailed = true;
+    process.exitCode = 3;
+  };
+  process.stdout.on("error", onStreamError);
+  process.stderr.on("error", onStreamError);
   try {
     const code = runCli();
-    process.exitCode = code;
+    if (!streamFailed) {
+      process.exitCode = code;
+    }
   } catch {
     process.exitCode = 3;
   }

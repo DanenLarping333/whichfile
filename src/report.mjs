@@ -60,6 +60,32 @@ function describeOrigin(origin, candidatePath) {
   return hasExt ? `${idxPart}, exact name match` : `${idxPart}, extensionless file`;
 }
 
+const BROKEN_NODE_STATUSES = new Set(["missing", "not-a-file", "cycle"]);
+const BROKEN_TRACE_STATUSES = new Set(["missing", "cycle"]);
+
+function describeFirstBrokenChain(report, nodeById) {
+  for (const candidate of report.candidates) {
+    for (let hop = 0; hop < candidate.traceNodeIds.length; hop += 1) {
+      const node = nodeById.get(candidate.traceNodeIds[hop]);
+      if (node && BROKEN_NODE_STATUSES.has(node.status)) {
+        return `[${candidate.id}] hop ${hop}: ${sanitizeForTerminalText(node.path)} (${sanitizeForTerminalText(node.reasonCode || node.status)})`;
+      }
+    }
+    // Runtime targets have their own branch and are not part of traceNodeIds.
+    // Unsupported/incomplete chains are reported via Coverage, not as broken chains.
+    const finding = report.findings.find((f) =>
+      f.level === "error" && f.path && f.candidateIds.includes(candidate.id)
+    );
+    if (finding) {
+      return `[${candidate.id}] ${finding.stage}: ${sanitizeForTerminalText(finding.path)} (${sanitizeForTerminalText(finding.reasonCode)})`;
+    }
+    if (BROKEN_TRACE_STATUSES.has(candidate.traceStatus)) {
+      return `[${candidate.id}] ${sanitizeForTerminalText(candidate.path)} (${sanitizeForTerminalText(candidate.traceStatus)})`;
+    }
+  }
+  return "none detected.";
+}
+
 export function formatTextReport(report) {
   if (report.fatalError) {
     const code = sanitizeForTerminalText(report.fatalError.reasonCode);
@@ -83,11 +109,13 @@ export function formatTextReport(report) {
   const covText = report.coverage.complete
     ? "complete (within static scope)"
     : `partial (${report.coverage.reasons.map(sanitizeForTerminalText).join(", ")})`;
-  lines.push(`Coverage: ${covText}`);
-  lines.push(`Launcher candidates: ${report.candidates.length}`);
-
   const nodeById = new Map(report.nodes.map((n) => [n.id, n]));
   const groupById = new Map(report.targetGroups.map((g) => [g.id, g]));
+  const count = report.candidates.length;
+  const groups = report.targetGroups.length;
+  lines.push(`Diagnosis: ${count} launcher candidate${count === 1 ? "" : "s"}; ${groups} distinct script target group${groups === 1 ? "" : "s"}.`);
+  lines.push(`First broken chain: ${describeFirstBrokenChain(report, nodeById)}`);
+  lines.push(`Coverage: ${covText}`);
 
   for (const cand of report.candidates) {
     lines.push("");

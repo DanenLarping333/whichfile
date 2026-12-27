@@ -681,3 +681,27 @@ export function projectWrapperOutcomeToNode(outcome) {
     },
   };
 }
+
+
+// Diagnostic only. Matching these structural hints never recognizes a template
+// or supplies a target, runtime, template ID, or new Contract v2 reason code.
+export function describeDynamicNpmLauncher(bytes, dispatchExtension) {
+  if (dispatchExtension !== ".cmd" && dispatchExtension !== ".ps1") return null;
+  const decoded = decodeWrapperBytes(bytes);
+  if (!decoded.ok) return null;
+  const normalized = normalizeWrapperNewlines(decoded.text);
+  if (!normalized.ok) return null;
+  const text = normalized.text;
+  if (dispatchExtension === ".cmd") {
+    const prefix = /^SET "NPM_PREFIX_JS=[^\r\n"]*[\\/]npm-prefix\.js"$/im;
+    const lookup = /^FOR \/F "delims=" %%F IN \('CALL "%NODE_EXE%" "%NPM_PREFIX_JS%"'\) DO \($/im;
+    const dispatch = /^"%NODE_EXE%" "%(?:NPM|NPX)_CLI_JS%" %\*$/im;
+    if (!prefix.test(text) || !lookup.test(text) || !dispatch.test(text)) return null;
+  } else {
+    const prefix = /^\$NPM_PREFIX_JS="[^\r\n"]*[\\/]npm-prefix\.js"$/im;
+    const lookup = /^\$NPM_PREFIX=\(& \$NODE_EXE \$NPM_PREFIX_JS\)$/im;
+    const dispatch = /^(?:[ \t]*\$input\s*\|\s*|[ \t]*)& \$NODE_EXE \$(?:NPM|NPX)_CLI_JS \$args$/im;
+    if (!prefix.test(text) || !lookup.test(text) || !dispatch.test(text)) return null;
+  }
+  return "Matches dynamic npm/npx launcher pattern (npm-prefix.js runtime prefix lookup). Static inspection does not run this lookup, so the selected script and runtime are not inferred.";
+}

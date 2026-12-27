@@ -22,4 +22,4 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Run test suite
         shell: bash
-        run: node --test "test/*.test.mjs"
+        run: node --test test/wrappers.test.mjs test/discover.test.mjs test/inspect.test.mjs test/cli.test.mjs

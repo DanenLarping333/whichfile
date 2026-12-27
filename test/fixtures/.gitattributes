@@ -1,0 +1,16 @@
+# Preserve fixture bytes and upstream source hashes across checkouts.
+example.cmd -text
+example.ps1 -text
+LICENSE -text
+upstream/** -text
+synthetic-input/cli.js -text
+*.md text eol=lf
+*.json text eol=lf
+SHA256SUMS text eol=lf
+
+# Preserve deliberate byte-level mutations in the variation dataset.
+variants/positive/** -text
+variants/negative/** -text
+
+scenarios/** text eol=lf
+evidence/** text eol=lf

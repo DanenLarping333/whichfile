@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "upstream": {
+    "repository": "https://github.com/npm/cmd-shim",
+    "version": "9.0.2",
+    "tag": "v9.0.2",
+    "commit": "7667c245e7d9259b5f88b77fb71b497ffcc26976",
+    "license": "ISC",
+    "sourceFiles": [
+      {
+        "path": "lib/index.js",
+        "bytes": 8964,
+        "sha256": "47ccea08e5db69d0fc274ce0a0db9c360bb13264c4a9b315cc608e0833bae247"
+      },
+      {
+        "path": "lib/to-batch-syntax.js",
+        "bytes": 1558,
+        "sha256": "e39a03dac6e5e31c6c4bb58fab2c23e8aeeaacd53e0b8c63e742fe7f4ef476ec"
+      },
+      {
+        "path": "LICENSE",
+        "bytes": 756,
+        "sha256": "ec361617c0473d39347b020eaa6dceedaebab43879fa1cd8b8f0f97a8e80a475"
+      },
+      {
+        "path": "package.json",
+        "bytes": 1192,
+        "sha256": "a4754b0e8bc55c89760a2d25b9265719d6b5f43385809b1653d3cd921d3b9737"
+      }
+    ]
+  },
+  "generation": {
+    "platform": "win32",
+    "nodeVersion": "v26.13.1",
+    "sourceModule": "upstream/lib/index.js",
+    "inputPathRelativeToLauncher": "node_modules/example/bin/cli.js",
+    "launcherBasename": "example",
+    "inputBytesFile": "synthetic-input/cli.js",
+    "invocation": "cmdShim(absoluteInputPath, absoluteLauncherPath)",
+    "isolatedRuns": 2,
+    "runtimeRestrictions": "Node permission system: read staging directory, write staging scratch only; no network, subprocess, worker or addon grants; minimal environment supplied by parent.",
+    "generatedLaunchersExecuted": false,
+    "syntheticTargetExecuted": false,
+    "npmLifecycleScriptsExecuted": false,
+    "modificationsToGeneratedBytes": "none",
+    "extensionlessOutput": "Generated in scratch by upstream, deliberately excluded from this fixture pack."
+  },
+  "fixtures": [
+    {
+      "path": "example.cmd",
+      "templateId": "npm-cmd-shim-9.0.2-node-cmd",
+      "bytes": 332,
+      "sha256": "83fe21a1f1abb8716d79e67da1ca4a48ee90c339eed6a5c1d89d453b821abc71",
+      "encoding": "UTF-8 without BOM",
+      "lineEndings": "CRLF",
+      "scriptTargetInPack": "absent by design; materialize synthetic-input/cli.js at node_modules/example/bin/cli.js in a disposable test tree if needed"
+    },
+    {
+      "path": "example.ps1",
+      "templateId": "npm-cmd-shim-9.0.2-node-ps1",
+      "bytes": 837,
+      "sha256": "3a3abcee3b9521f673f51d60fe56c6c1bc0b8c66f6c6d101543fcee240a9a4f9",
+      "encoding": "UTF-8 without BOM",
+      "lineEndings": "LF",
+      "scriptTargetInPack": "absent by design; materialize synthetic-input/cli.js at node_modules/example/bin/cli.js in a disposable test tree if needed"
+    }
+  ],
+  "verification": {
+    "sourceChecksumsMatched": true,
+    "independentRunsByteIdentical": true,
+    "cmdFinalPATHEXTPlacementChecked": true,
+    "ps1TargetOccurrences": 4,
+    "parserImplemented": false,
+    "launchabilityTested": false
+  }
+}

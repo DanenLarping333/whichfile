@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "checks": {
+    "goldenInputHashesMatched": true,
+    "uniqueCaseIds": true,
+    "uniquePathsIgnoringAsciiCase": true,
+    "metadataForEveryFixture": true,
+    "expectedTargetsOnlyForRecognized": true,
+    "grammarSectionsAThroughHCaptured": true,
+    "fileBytesAndHashesVerified": true,
+    "goldenInputsUnchanged": true,
+    "noProvisionalPolicyFields": true,
+    "allTargetReferenceRolesExplicit": true,
+    "noFilesystemOrRuntimeOutcomesInvented": true,
+    "metadataNodeProjectionConsistent": true,
+    "original191FixtureBytesUnchanged": true,
+    "allRejectedReasonsFromOutputContractV2": true,
+    "allRecognizedTemplateIdsFromOutputContractV2": true,
+    "fourUtf32BomCasesAdded": true
+  },
+  "counts": {
+    "total": 195,
+    "recognized": 39,
+    "unsupported": 144,
+    "unreadable": 12
+  },
+  "parserTestExecuted": false,
+  "fixturesExecuted": false,
+  "note": "Fixture-byte and metadata integrity only. No product grammar matcher/discovery/report implementation or conformance test was executed.",
+  "datasetSchemaVersion": 2,
+  "outputContractVersion": 2,
+  "alignment": {
+    "quoteReasonsLocked": 2,
+    "decodeReasonsAdded": 8,
+    "literalTemplateIdsAdopted": 13,
+    "npmTargetReferencesClassifiedAsScript": 26,
+    "literalTargetReferencesClassifiedAsLauncher": 13
+  }
+}

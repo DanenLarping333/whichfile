@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "outputContractVersion": 2,
+  "purpose": "Authored product expectations informed by separate observed Windows probes; these golden fixture bytes were not executed.",
+  "cases": [
+    {
+      "id": "cmd-name-to-txt-storage",
+      "input": {
+        "invocationPath": "C:\\probe\\entries\\tool.cmd",
+        "terminalPath": "C:\\probe\\targets\\body.txt",
+        "contentFixture": "../example.cmd"
+      },
+      "expected": {
+        "dispatchExtension": ".cmd",
+        "expectedTemplateId": "npm-cmd-shim-9.0.2-node-cmd",
+        "wrapperBaseDirectory": "C:\\probe\\entries",
+        "scriptTargetPath": "C:\\probe\\entries\\node_modules\\example\\bin\\cli.js"
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "ps1-name-to-txt-storage",
+      "input": {
+        "invocationPath": "C:\\probe\\entries\\tool.ps1",
+        "terminalPath": "C:\\probe\\targets\\body.txt",
+        "contentFixture": "../example.ps1"
+      },
+      "expected": {
+        "dispatchExtension": ".ps1",
+        "expectedTemplateId": "npm-cmd-shim-9.0.2-node-ps1",
+        "wrapperBaseDirectory": "C:\\probe\\entries",
+        "scriptTargetPath": "C:\\probe\\entries\\node_modules\\example\\bin\\cli.js"
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "extensionless-name-to-cmd-storage",
+      "input": {
+        "invocationPath": "C:\\probe\\entries\\tool",
+        "terminalPath": "C:\\probe\\targets\\body.cmd",
+        "contentFixture": "../example.cmd"
+      },
+      "expected": {
+        "dispatchExtension": "",
+        "reasonCode": "unsupported-file-type",
+        "mustNotInferExtensionFromTerminal": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "extensionless-name-to-ps1-storage",
+      "input": {
+        "invocationPath": "C:\\probe\\entries\\tool",
+        "terminalPath": "C:\\probe\\targets\\body.ps1",
+        "contentFixture": "../example.ps1"
+      },
+      "expected": {
+        "dispatchExtension": "",
+        "reasonCode": "unsupported-file-type",
+        "mustNotInferExtensionFromTerminal": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "cmd-name-to-powershell-content",
+      "input": {
+        "invocationPath": "C:\\probe\\entries\\tool.cmd",
+        "terminalPath": "C:\\probe\\targets\\body.ps1",
+        "contentFixture": "../example.ps1"
+      },
+      "expected": {
+        "dispatchExtension": ".cmd",
+        "reasonCode": "template-mismatch",
+        "mustNotContentSniff": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "ps1-name-to-batch-content",
+      "input": {
+        "invocationPath": "C:\\probe\\entries\\tool.ps1",
+        "terminalPath": "C:\\probe\\targets\\body.cmd",
+        "contentFixture": "../example.cmd"
+      },
+      "expected": {
+        "dispatchExtension": ".ps1",
+        "reasonCode": "template-mismatch",
+        "mustNotContentSniff": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "same-storage-different-invocation-bases",
+      "input": {
+        "invocationPaths": [
+          "C:\\a\\tool.cmd",
+          "C:\\b\\tool.cmd"
+        ],
+        "terminalPath": "C:\\shared\\body.txt",
+        "contentFixture": "../example.cmd"
+      },
+      "expected": {
+        "wrapperBaseDirectories": [
+          "C:\\a",
+          "C:\\b"
+        ],
+        "scriptTargetPaths": [
+          "C:\\a\\node_modules\\example\\bin\\cli.js",
+          "C:\\b\\node_modules\\example\\bin\\cli.js"
+        ],
+        "mustNotMergeLauncherNodesUsingStorageIdentityOnly": true
+      },
+      "authoredNotObserved": true
+    }
+  ]
+}

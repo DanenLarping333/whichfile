@@ -1,0 +1,16 @@
+{
+  "name": "whichfile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Inspect Windows command launchers and trace supported wrappers without running them.",
+  "type": "module",
+  "bin": {
+    "whichfile": "./bin/whichfile.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

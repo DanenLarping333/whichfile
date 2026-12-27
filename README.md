@@ -1,0 +1,107 @@
+# whichfile
+
+Inspect Windows command launchers and trace supported wrappers without running them.
+
+`whichfile` discovers launcher candidate files across `PATH` (or inspects one explicit file), statically recognizes pinned `npm/cmd-shim` wrappers and simple `%~dp0` literal batch forwarders, checks whether referenced targets exist on disk, and reports findings in plain text or Contract v2 JSON.
+
+## Scope and boundaries
+
+`whichfile` is a read-only launcher-chain inspector, not a shell emulator:
+- It never executes, imports, dot-sources, or evaluates any inspected launcher or target script.
+- A `present` or `resolved` result means the referenced file exists on disk within static scope. It does not prove the binary or script is runnable, compatible, signed, or safe.
+- It does not simulate PowerShell aliases, functions, cmdlets, profiles, execution policy, Windows Registry `App Paths`, or CMD association rules. Candidates are reported as `PATHEXT` matches, `PowerShell script` supplements, `extensionless file` matches, or `explicit file` entries rather than claiming a single shell winner.
+- Dynamic wrappers (such as Node's built-in `npm.cmd` and `npx.cmd` that execute `npm-prefix.js` to compute paths at runtime) do not match a static template and are reported as `unresolved` (`template-mismatch`).
+
+See [docs/supported-wrappers.md](docs/supported-wrappers.md) for the exact grammar and template catalog.
+
+## Requirements
+
+- Windows (`win32`) for CLI inspection (`--help`, `--version`, and pure parser/policy unit tests also run on Linux).
+- Node.js `>= 22.0.0` (ES modules, standard library only, zero runtime dependencies).
+
+## Usage
+
+```text
+whichfile <name> [--json]
+whichfile --file <path> [--json]
+whichfile --help
+whichfile --version
+```
+
+- `<name>` searches `PATH` directories for a single command basename. Names containing `\` or `/` are rejected; use `--file <path>` for file paths.
+- `--file <path>` inspects one launcher path directly (relative paths resolve against the current working directory).
+- `--json` writes a single Contract v2 JSON object (`schemaVersion: 2`) followed by `LF` to `stdout`.
+
+## Examples
+
+Inspecting a directory containing an npm `.cmd` and `.ps1` shim pair pointing to the same package script when no local `node.exe` sits beside the shims (Option A external runtime):
+
+```text
+$ node bin/whichfile.mjs example
+Command: example (mode: name)
+Working directory: C:\demo
+Coverage: complete (within static scope)
+Launcher candidates: 2
+
+[c1] C:\demo\bin\example.cmd
+  Discovery: PATH[0], PATHEXT[3] match
+  Trace status: resolved
+    hop 0: (n1) launcher/npm-shim status=present template=npm-cmd-shim-9.0.2-node-cmd path=C:\demo\bin\example.cmd
+    hop 1: (n2) script/script status=present path=C:\demo\bin\node_modules\example\bin\cli.js
+  Script target: present -> C:\demo\bin\node_modules\example\bin\cli.js
+  Runtime: external (runtime-external) [bare-command: node]
+  Target group: g1 (same script target across c1, c2)
+
+[c2] C:\demo\bin\example.ps1
+  Discovery: PATH[0], PowerShell script
+  Trace status: resolved
+    hop 0: (n4) launcher/npm-shim status=present template=npm-cmd-shim-9.0.2-node-ps1 path=C:\demo\bin\example.ps1
+    hop 1: (n2) script/script status=present path=C:\demo\bin\node_modules\example\bin\cli.js
+  Script target: present -> C:\demo\bin\node_modules\example\bin\cli.js
+  Runtime: external (runtime-external) [bare-command: node.exe]
+  Target group: g1 (same script target across c1, c2)
+
+Target groups:
+  g1: C:\demo\bin\node_modules\example\bin\cli.js (candidates: c1, c2)
+
+Findings:
+  - [info] pathext-default-used: PATHEXT is unset or empty; using product default (.COM, .EXE, .BAT, .CMD).
+  - [info] runtime-external: [c1, c2, n1, n3, n4] Local node.exe is absent; the bare Node fallback is recorded as external and not resolved in scope.
+  - [info] multiple-candidates: [c1, c2] Found 2 launcher candidates.
+```
+
+If `node_modules\example\bin\cli.js` is deleted, `whichfile` reports `[error] target-missing` on `Script target: missing (target-missing)` and exits with code `1`.
+
+## Exit codes
+
+| Exit code | Meaning |
+| ---: | --- |
+| `0` | Inspection complete within static scope; no missing or non-file required targets |
+| `1` | Inspection complete within static scope; no candidates found or a required launcher/script target is missing or not a regular file |
+| `2` | Partial coverage (unsupported wrapper template, unreadable entry, ambiguous `PATH`/`PATHEXT` token, cycle, or operational budget reached) |
+| `3` | Invalid CLI arguments, unsupported platform, or internal error |
+
+## Operational limits
+
+- Single wrapper text read: `64 KiB` (enforced while reading file descriptors, never after reading unbounded files)
+- Cumulative wrapper text read per invocation: `4 MiB`
+- Maximum relationship hops per candidate chain: `16`
+- Maximum retained unique candidates: `256`
+- Maximum non-empty `PATH` tokens before deduplication: `512`
+- Maximum non-empty `PATHEXT` tokens before deduplication: `32`
+
+## Running tests
+
+Run the unit, contract, and Windows integration tests without touching fixture files as executable tests:
+
+```bash
+npm test
+# or directly:
+node --test "test/*.test.mjs"
+```
+
+## License and upstream attribution
+
+This package is currently marked `"private": true` while final package naming and project-wide licensing are pending owner selection.
+
+Test fixtures and pinned npm template structures under `test/fixtures/` are derived from [`npm/cmd-shim`](https://github.com/npm/cmd-shim) `v9.0.2` (commit `7667c245e7d9259b5f88b77fb71b497ffcc26976`), Copyright (c) npm, Inc. and Contributors, distributed under the ISC License. See `test/fixtures/LICENSE` and `test/fixtures/provenance.json`.

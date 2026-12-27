@@ -1,0 +1,1305 @@
+{
+  "schemaVersion": 1,
+  "outputContractVersion": 2,
+  "purpose": "Authored discovery policy expectations with synthetic filesystem models. No discovery code is implemented or run.",
+  "cases": [
+    {
+      "id": "path-unset",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": null,
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directories": [],
+        "infoCodes": [
+          "path-list-empty"
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-empty",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directories": [],
+        "infoCodes": [
+          "path-list-empty"
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-trailing-empty",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools;",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directories": [
+          "C:\\Tools"
+        ],
+        "ignoredIndices": [
+          1
+        ],
+        "infoCodes": [
+          "path-entry-ignored"
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-whitespace-empty",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": " ;\t; C:\\Tools ",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directories": [
+          "C:\\Tools"
+        ],
+        "ignoredIndices": [
+          0,
+          1
+        ],
+        "infoCodes": [
+          "path-entry-ignored"
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-balanced-quotes",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": " \"C:\\Program Files\\Tools\" ",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directories": [
+          "C:\\Program Files\\Tools"
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-unbalanced-quote",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "\"C:\\Tools",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "discovery-incomplete"
+          ]
+        },
+        "directories": [],
+        "skippedIndices": [
+          0
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-interior-quote",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Fo\"o",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "discovery-incomplete"
+          ]
+        },
+        "directories": [],
+        "skippedIndices": [
+          0
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-quoted-semicolon",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "\"C:\\semi;colon\"",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "discovery-incomplete"
+          ]
+        },
+        "directories": [],
+        "skippedIndices": [
+          0,
+          1
+        ],
+        "semicolonIsAlwaysDelimiter": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-literal-variable",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "%UNKNOWN%\\bin",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "discovery-incomplete"
+          ]
+        },
+        "directories": [],
+        "skippedIndices": [
+          0
+        ],
+        "expansionAttempted": false
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-explicit-relative",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "tools;.\\bin;..\\shared",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directories": [
+          "C:\\repo\\tools",
+          "C:\\repo\\bin",
+          "C:\\shared"
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-drive-relative",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:tools",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "discovery-incomplete"
+          ]
+        },
+        "directories": []
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-rooted-no-drive",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "\\tools",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "discovery-incomplete"
+          ]
+        },
+        "directories": []
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-unc",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "\\\\server\\share\\bin",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directories": [
+          "\\\\server\\share\\bin"
+        ],
+        "actualNetworkAccessPerformed": false
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-directory-missing",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Old;C:\\Tools",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "directories": {
+            "C:\\Old": "ENOENT",
+            "C:\\Tools": "directory"
+          }
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directories": [
+          "C:\\Tools"
+        ],
+        "ignoredIndices": [
+          0
+        ],
+        "infoCodes": [
+          "path-entry-ignored"
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-not-directory",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\file;C:\\Tools",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "directories": {
+            "C:\\file": "ENOTDIR",
+            "C:\\Tools": "directory"
+          }
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directories": [
+          "C:\\Tools"
+        ],
+        "ignoredIndices": [
+          0
+        ],
+        "infoCodes": [
+          "path-entry-ignored"
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-error-eacces",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Blocked;C:\\Tools",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "directories": {
+            "C:\\Blocked": "EACCES",
+            "C:\\Tools": "directory"
+          }
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "access-denied"
+          ]
+        },
+        "directories": [
+          "C:\\Tools"
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-error-eperm",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Blocked;C:\\Tools",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "directories": {
+            "C:\\Blocked": "EPERM",
+            "C:\\Tools": "directory"
+          }
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "access-denied"
+          ]
+        },
+        "directories": [
+          "C:\\Tools"
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-error-eio",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Blocked;C:\\Tools",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "directories": {
+            "C:\\Blocked": "EIO",
+            "C:\\Tools": "directory"
+          }
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "read-failed"
+          ]
+        },
+        "directories": [
+          "C:\\Tools"
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-exact-duplicates",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools;C:\\Tools;C:\\Tools\\.",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directories": [
+          "C:\\Tools"
+        ],
+        "directoryOrigins": [
+          [
+            0,
+            1,
+            2
+          ]
+        ],
+        "infoCodes": [
+          "path-entry-ignored"
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-case-is-not-identity",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools;c:\\tools",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directoryReferences": [
+          "C:\\Tools",
+          "c:\\tools"
+        ],
+        "mustNotDeduplicateUsingLowercaseOnly": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-513-nonempty-entries",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\p0;C:\\p1;C:\\p2;C:\\p3;C:\\p4;C:\\p5;C:\\p6;C:\\p7;C:\\p8;C:\\p9;C:\\p10;C:\\p11;C:\\p12;C:\\p13;C:\\p14;C:\\p15;C:\\p16;C:\\p17;C:\\p18;C:\\p19;C:\\p20;C:\\p21;C:\\p22;C:\\p23;C:\\p24;C:\\p25;C:\\p26;C:\\p27;C:\\p28;C:\\p29;C:\\p30;C:\\p31;C:\\p32;C:\\p33;C:\\p34;C:\\p35;C:\\p36;C:\\p37;C:\\p38;C:\\p39;C:\\p40;C:\\p41;C:\\p42;C:\\p43;C:\\p44;C:\\p45;C:\\p46;C:\\p47;C:\\p48;C:\\p49;C:\\p50;C:\\p51;C:\\p52;C:\\p53;C:\\p54;C:\\p55;C:\\p56;C:\\p57;C:\\p58;C:\\p59;C:\\p60;C:\\p61;C:\\p62;C:\\p63;C:\\p64;C:\\p65;C:\\p66;C:\\p67;C:\\p68;C:\\p69;C:\\p70;C:\\p71;C:\\p72;C:\\p73;C:\\p74;C:\\p75;C:\\p76;C:\\p77;C:\\p78;C:\\p79;C:\\p80;C:\\p81;C:\\p82;C:\\p83;C:\\p84;C:\\p85;C:\\p86;C:\\p87;C:\\p88;C:\\p89;C:\\p90;C:\\p91;C:\\p92;C:\\p93;C:\\p94;C:\\p95;C:\\p96;C:\\p97;C:\\p98;C:\\p99;C:\\p100;C:\\p101;C:\\p102;C:\\p103;C:\\p104;C:\\p105;C:\\p106;C:\\p107;C:\\p108;C:\\p109;C:\\p110;C:\\p111;C:\\p112;C:\\p113;C:\\p114;C:\\p115;C:\\p116;C:\\p117;C:\\p118;C:\\p119;C:\\p120;C:\\p121;C:\\p122;C:\\p123;C:\\p124;C:\\p125;C:\\p126;C:\\p127;C:\\p128;C:\\p129;C:\\p130;C:\\p131;C:\\p132;C:\\p133;C:\\p134;C:\\p135;C:\\p136;C:\\p137;C:\\p138;C:\\p139;C:\\p140;C:\\p141;C:\\p142;C:\\p143;C:\\p144;C:\\p145;C:\\p146;C:\\p147;C:\\p148;C:\\p149;C:\\p150;C:\\p151;C:\\p152;C:\\p153;C:\\p154;C:\\p155;C:\\p156;C:\\p157;C:\\p158;C:\\p159;C:\\p160;C:\\p161;C:\\p162;C:\\p163;C:\\p164;C:\\p165;C:\\p166;C:\\p167;C:\\p168;C:\\p169;C:\\p170;C:\\p171;C:\\p172;C:\\p173;C:\\p174;C:\\p175;C:\\p176;C:\\p177;C:\\p178;C:\\p179;C:\\p180;C:\\p181;C:\\p182;C:\\p183;C:\\p184;C:\\p185;C:\\p186;C:\\p187;C:\\p188;C:\\p189;C:\\p190;C:\\p191;C:\\p192;C:\\p193;C:\\p194;C:\\p195;C:\\p196;C:\\p197;C:\\p198;C:\\p199;C:\\p200;C:\\p201;C:\\p202;C:\\p203;C:\\p204;C:\\p205;C:\\p206;C:\\p207;C:\\p208;C:\\p209;C:\\p210;C:\\p211;C:\\p212;C:\\p213;C:\\p214;C:\\p215;C:\\p216;C:\\p217;C:\\p218;C:\\p219;C:\\p220;C:\\p221;C:\\p222;C:\\p223;C:\\p224;C:\\p225;C:\\p226;C:\\p227;C:\\p228;C:\\p229;C:\\p230;C:\\p231;C:\\p232;C:\\p233;C:\\p234;C:\\p235;C:\\p236;C:\\p237;C:\\p238;C:\\p239;C:\\p240;C:\\p241;C:\\p242;C:\\p243;C:\\p244;C:\\p245;C:\\p246;C:\\p247;C:\\p248;C:\\p249;C:\\p250;C:\\p251;C:\\p252;C:\\p253;C:\\p254;C:\\p255;C:\\p256;C:\\p257;C:\\p258;C:\\p259;C:\\p260;C:\\p261;C:\\p262;C:\\p263;C:\\p264;C:\\p265;C:\\p266;C:\\p267;C:\\p268;C:\\p269;C:\\p270;C:\\p271;C:\\p272;C:\\p273;C:\\p274;C:\\p275;C:\\p276;C:\\p277;C:\\p278;C:\\p279;C:\\p280;C:\\p281;C:\\p282;C:\\p283;C:\\p284;C:\\p285;C:\\p286;C:\\p287;C:\\p288;C:\\p289;C:\\p290;C:\\p291;C:\\p292;C:\\p293;C:\\p294;C:\\p295;C:\\p296;C:\\p297;C:\\p298;C:\\p299;C:\\p300;C:\\p301;C:\\p302;C:\\p303;C:\\p304;C:\\p305;C:\\p306;C:\\p307;C:\\p308;C:\\p309;C:\\p310;C:\\p311;C:\\p312;C:\\p313;C:\\p314;C:\\p315;C:\\p316;C:\\p317;C:\\p318;C:\\p319;C:\\p320;C:\\p321;C:\\p322;C:\\p323;C:\\p324;C:\\p325;C:\\p326;C:\\p327;C:\\p328;C:\\p329;C:\\p330;C:\\p331;C:\\p332;C:\\p333;C:\\p334;C:\\p335;C:\\p336;C:\\p337;C:\\p338;C:\\p339;C:\\p340;C:\\p341;C:\\p342;C:\\p343;C:\\p344;C:\\p345;C:\\p346;C:\\p347;C:\\p348;C:\\p349;C:\\p350;C:\\p351;C:\\p352;C:\\p353;C:\\p354;C:\\p355;C:\\p356;C:\\p357;C:\\p358;C:\\p359;C:\\p360;C:\\p361;C:\\p362;C:\\p363;C:\\p364;C:\\p365;C:\\p366;C:\\p367;C:\\p368;C:\\p369;C:\\p370;C:\\p371;C:\\p372;C:\\p373;C:\\p374;C:\\p375;C:\\p376;C:\\p377;C:\\p378;C:\\p379;C:\\p380;C:\\p381;C:\\p382;C:\\p383;C:\\p384;C:\\p385;C:\\p386;C:\\p387;C:\\p388;C:\\p389;C:\\p390;C:\\p391;C:\\p392;C:\\p393;C:\\p394;C:\\p395;C:\\p396;C:\\p397;C:\\p398;C:\\p399;C:\\p400;C:\\p401;C:\\p402;C:\\p403;C:\\p404;C:\\p405;C:\\p406;C:\\p407;C:\\p408;C:\\p409;C:\\p410;C:\\p411;C:\\p412;C:\\p413;C:\\p414;C:\\p415;C:\\p416;C:\\p417;C:\\p418;C:\\p419;C:\\p420;C:\\p421;C:\\p422;C:\\p423;C:\\p424;C:\\p425;C:\\p426;C:\\p427;C:\\p428;C:\\p429;C:\\p430;C:\\p431;C:\\p432;C:\\p433;C:\\p434;C:\\p435;C:\\p436;C:\\p437;C:\\p438;C:\\p439;C:\\p440;C:\\p441;C:\\p442;C:\\p443;C:\\p444;C:\\p445;C:\\p446;C:\\p447;C:\\p448;C:\\p449;C:\\p450;C:\\p451;C:\\p452;C:\\p453;C:\\p454;C:\\p455;C:\\p456;C:\\p457;C:\\p458;C:\\p459;C:\\p460;C:\\p461;C:\\p462;C:\\p463;C:\\p464;C:\\p465;C:\\p466;C:\\p467;C:\\p468;C:\\p469;C:\\p470;C:\\p471;C:\\p472;C:\\p473;C:\\p474;C:\\p475;C:\\p476;C:\\p477;C:\\p478;C:\\p479;C:\\p480;C:\\p481;C:\\p482;C:\\p483;C:\\p484;C:\\p485;C:\\p486;C:\\p487;C:\\p488;C:\\p489;C:\\p490;C:\\p491;C:\\p492;C:\\p493;C:\\p494;C:\\p495;C:\\p496;C:\\p497;C:\\p498;C:\\p499;C:\\p500;C:\\p501;C:\\p502;C:\\p503;C:\\p504;C:\\p505;C:\\p506;C:\\p507;C:\\p508;C:\\p509;C:\\p510;C:\\p511;C:\\p512",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "inspection-limit"
+          ]
+        },
+        "inspectedNonemptyEntries": 512,
+        "firstUninspectedRawIndex": 512
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "path-empty-entries-not-budget",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": ";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;C:\\Tools;",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "directories": [
+          "C:\\Tools"
+        ],
+        "budgetedNonemptyEntries": 1
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "discovery-257-candidates",
+      "aspect": "PATH",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\q0;C:\\q1;C:\\q2;C:\\q3;C:\\q4;C:\\q5;C:\\q6;C:\\q7;C:\\q8;C:\\q9;C:\\q10;C:\\q11;C:\\q12;C:\\q13;C:\\q14;C:\\q15;C:\\q16;C:\\q17;C:\\q18;C:\\q19;C:\\q20;C:\\q21;C:\\q22;C:\\q23;C:\\q24;C:\\q25;C:\\q26;C:\\q27;C:\\q28;C:\\q29;C:\\q30;C:\\q31;C:\\q32;C:\\q33;C:\\q34;C:\\q35;C:\\q36;C:\\q37;C:\\q38;C:\\q39;C:\\q40;C:\\q41;C:\\q42;C:\\q43;C:\\q44;C:\\q45;C:\\q46;C:\\q47;C:\\q48;C:\\q49;C:\\q50;C:\\q51;C:\\q52;C:\\q53;C:\\q54;C:\\q55;C:\\q56;C:\\q57;C:\\q58;C:\\q59;C:\\q60;C:\\q61;C:\\q62;C:\\q63;C:\\q64;C:\\q65;C:\\q66;C:\\q67;C:\\q68;C:\\q69;C:\\q70;C:\\q71;C:\\q72;C:\\q73;C:\\q74;C:\\q75;C:\\q76;C:\\q77;C:\\q78;C:\\q79;C:\\q80;C:\\q81;C:\\q82;C:\\q83;C:\\q84;C:\\q85;C:\\q86;C:\\q87;C:\\q88;C:\\q89;C:\\q90;C:\\q91;C:\\q92;C:\\q93;C:\\q94;C:\\q95;C:\\q96;C:\\q97;C:\\q98;C:\\q99;C:\\q100;C:\\q101;C:\\q102;C:\\q103;C:\\q104;C:\\q105;C:\\q106;C:\\q107;C:\\q108;C:\\q109;C:\\q110;C:\\q111;C:\\q112;C:\\q113;C:\\q114;C:\\q115;C:\\q116;C:\\q117;C:\\q118;C:\\q119;C:\\q120;C:\\q121;C:\\q122;C:\\q123;C:\\q124;C:\\q125;C:\\q126;C:\\q127;C:\\q128;C:\\q129;C:\\q130;C:\\q131;C:\\q132;C:\\q133;C:\\q134;C:\\q135;C:\\q136;C:\\q137;C:\\q138;C:\\q139;C:\\q140;C:\\q141;C:\\q142;C:\\q143;C:\\q144;C:\\q145;C:\\q146;C:\\q147;C:\\q148;C:\\q149;C:\\q150;C:\\q151;C:\\q152;C:\\q153;C:\\q154;C:\\q155;C:\\q156;C:\\q157;C:\\q158;C:\\q159;C:\\q160;C:\\q161;C:\\q162;C:\\q163;C:\\q164;C:\\q165;C:\\q166;C:\\q167;C:\\q168;C:\\q169;C:\\q170;C:\\q171;C:\\q172;C:\\q173;C:\\q174;C:\\q175;C:\\q176;C:\\q177;C:\\q178;C:\\q179;C:\\q180;C:\\q181;C:\\q182;C:\\q183;C:\\q184;C:\\q185;C:\\q186;C:\\q187;C:\\q188;C:\\q189;C:\\q190;C:\\q191;C:\\q192;C:\\q193;C:\\q194;C:\\q195;C:\\q196;C:\\q197;C:\\q198;C:\\q199;C:\\q200;C:\\q201;C:\\q202;C:\\q203;C:\\q204;C:\\q205;C:\\q206;C:\\q207;C:\\q208;C:\\q209;C:\\q210;C:\\q211;C:\\q212;C:\\q213;C:\\q214;C:\\q215;C:\\q216;C:\\q217;C:\\q218;C:\\q219;C:\\q220;C:\\q221;C:\\q222;C:\\q223;C:\\q224;C:\\q225;C:\\q226;C:\\q227;C:\\q228;C:\\q229;C:\\q230;C:\\q231;C:\\q232;C:\\q233;C:\\q234;C:\\q235;C:\\q236;C:\\q237;C:\\q238;C:\\q239;C:\\q240;C:\\q241;C:\\q242;C:\\q243;C:\\q244;C:\\q245;C:\\q246;C:\\q247;C:\\q248;C:\\q249;C:\\q250;C:\\q251;C:\\q252;C:\\q253;C:\\q254;C:\\q255;C:\\q256",
+        "PATHEXT": ".EXE;.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory",
+          "candidateFiles": [
+            "C:\\q0\\tool.EXE",
+            "C:\\q1\\tool.EXE",
+            "C:\\q2\\tool.EXE",
+            "C:\\q3\\tool.EXE",
+            "C:\\q4\\tool.EXE",
+            "C:\\q5\\tool.EXE",
+            "C:\\q6\\tool.EXE",
+            "C:\\q7\\tool.EXE",
+            "C:\\q8\\tool.EXE",
+            "C:\\q9\\tool.EXE",
+            "C:\\q10\\tool.EXE",
+            "C:\\q11\\tool.EXE",
+            "C:\\q12\\tool.EXE",
+            "C:\\q13\\tool.EXE",
+            "C:\\q14\\tool.EXE",
+            "C:\\q15\\tool.EXE",
+            "C:\\q16\\tool.EXE",
+            "C:\\q17\\tool.EXE",
+            "C:\\q18\\tool.EXE",
+            "C:\\q19\\tool.EXE",
+            "C:\\q20\\tool.EXE",
+            "C:\\q21\\tool.EXE",
+            "C:\\q22\\tool.EXE",
+            "C:\\q23\\tool.EXE",
+            "C:\\q24\\tool.EXE",
+            "C:\\q25\\tool.EXE",
+            "C:\\q26\\tool.EXE",
+            "C:\\q27\\tool.EXE",
+            "C:\\q28\\tool.EXE",
+            "C:\\q29\\tool.EXE",
+            "C:\\q30\\tool.EXE",
+            "C:\\q31\\tool.EXE",
+            "C:\\q32\\tool.EXE",
+            "C:\\q33\\tool.EXE",
+            "C:\\q34\\tool.EXE",
+            "C:\\q35\\tool.EXE",
+            "C:\\q36\\tool.EXE",
+            "C:\\q37\\tool.EXE",
+            "C:\\q38\\tool.EXE",
+            "C:\\q39\\tool.EXE",
+            "C:\\q40\\tool.EXE",
+            "C:\\q41\\tool.EXE",
+            "C:\\q42\\tool.EXE",
+            "C:\\q43\\tool.EXE",
+            "C:\\q44\\tool.EXE",
+            "C:\\q45\\tool.EXE",
+            "C:\\q46\\tool.EXE",
+            "C:\\q47\\tool.EXE",
+            "C:\\q48\\tool.EXE",
+            "C:\\q49\\tool.EXE",
+            "C:\\q50\\tool.EXE",
+            "C:\\q51\\tool.EXE",
+            "C:\\q52\\tool.EXE",
+            "C:\\q53\\tool.EXE",
+            "C:\\q54\\tool.EXE",
+            "C:\\q55\\tool.EXE",
+            "C:\\q56\\tool.EXE",
+            "C:\\q57\\tool.EXE",
+            "C:\\q58\\tool.EXE",
+            "C:\\q59\\tool.EXE",
+            "C:\\q60\\tool.EXE",
+            "C:\\q61\\tool.EXE",
+            "C:\\q62\\tool.EXE",
+            "C:\\q63\\tool.EXE",
+            "C:\\q64\\tool.EXE",
+            "C:\\q65\\tool.EXE",
+            "C:\\q66\\tool.EXE",
+            "C:\\q67\\tool.EXE",
+            "C:\\q68\\tool.EXE",
+            "C:\\q69\\tool.EXE",
+            "C:\\q70\\tool.EXE",
+            "C:\\q71\\tool.EXE",
+            "C:\\q72\\tool.EXE",
+            "C:\\q73\\tool.EXE",
+            "C:\\q74\\tool.EXE",
+            "C:\\q75\\tool.EXE",
+            "C:\\q76\\tool.EXE",
+            "C:\\q77\\tool.EXE",
+            "C:\\q78\\tool.EXE",
+            "C:\\q79\\tool.EXE",
+            "C:\\q80\\tool.EXE",
+            "C:\\q81\\tool.EXE",
+            "C:\\q82\\tool.EXE",
+            "C:\\q83\\tool.EXE",
+            "C:\\q84\\tool.EXE",
+            "C:\\q85\\tool.EXE",
+            "C:\\q86\\tool.EXE",
+            "C:\\q87\\tool.EXE",
+            "C:\\q88\\tool.EXE",
+            "C:\\q89\\tool.EXE",
+            "C:\\q90\\tool.EXE",
+            "C:\\q91\\tool.EXE",
+            "C:\\q92\\tool.EXE",
+            "C:\\q93\\tool.EXE",
+            "C:\\q94\\tool.EXE",
+            "C:\\q95\\tool.EXE",
+            "C:\\q96\\tool.EXE",
+            "C:\\q97\\tool.EXE",
+            "C:\\q98\\tool.EXE",
+            "C:\\q99\\tool.EXE",
+            "C:\\q100\\tool.EXE",
+            "C:\\q101\\tool.EXE",
+            "C:\\q102\\tool.EXE",
+            "C:\\q103\\tool.EXE",
+            "C:\\q104\\tool.EXE",
+            "C:\\q105\\tool.EXE",
+            "C:\\q106\\tool.EXE",
+            "C:\\q107\\tool.EXE",
+            "C:\\q108\\tool.EXE",
+            "C:\\q109\\tool.EXE",
+            "C:\\q110\\tool.EXE",
+            "C:\\q111\\tool.EXE",
+            "C:\\q112\\tool.EXE",
+            "C:\\q113\\tool.EXE",
+            "C:\\q114\\tool.EXE",
+            "C:\\q115\\tool.EXE",
+            "C:\\q116\\tool.EXE",
+            "C:\\q117\\tool.EXE",
+            "C:\\q118\\tool.EXE",
+            "C:\\q119\\tool.EXE",
+            "C:\\q120\\tool.EXE",
+            "C:\\q121\\tool.EXE",
+            "C:\\q122\\tool.EXE",
+            "C:\\q123\\tool.EXE",
+            "C:\\q124\\tool.EXE",
+            "C:\\q125\\tool.EXE",
+            "C:\\q126\\tool.EXE",
+            "C:\\q127\\tool.EXE",
+            "C:\\q128\\tool.EXE",
+            "C:\\q129\\tool.EXE",
+            "C:\\q130\\tool.EXE",
+            "C:\\q131\\tool.EXE",
+            "C:\\q132\\tool.EXE",
+            "C:\\q133\\tool.EXE",
+            "C:\\q134\\tool.EXE",
+            "C:\\q135\\tool.EXE",
+            "C:\\q136\\tool.EXE",
+            "C:\\q137\\tool.EXE",
+            "C:\\q138\\tool.EXE",
+            "C:\\q139\\tool.EXE",
+            "C:\\q140\\tool.EXE",
+            "C:\\q141\\tool.EXE",
+            "C:\\q142\\tool.EXE",
+            "C:\\q143\\tool.EXE",
+            "C:\\q144\\tool.EXE",
+            "C:\\q145\\tool.EXE",
+            "C:\\q146\\tool.EXE",
+            "C:\\q147\\tool.EXE",
+            "C:\\q148\\tool.EXE",
+            "C:\\q149\\tool.EXE",
+            "C:\\q150\\tool.EXE",
+            "C:\\q151\\tool.EXE",
+            "C:\\q152\\tool.EXE",
+            "C:\\q153\\tool.EXE",
+            "C:\\q154\\tool.EXE",
+            "C:\\q155\\tool.EXE",
+            "C:\\q156\\tool.EXE",
+            "C:\\q157\\tool.EXE",
+            "C:\\q158\\tool.EXE",
+            "C:\\q159\\tool.EXE",
+            "C:\\q160\\tool.EXE",
+            "C:\\q161\\tool.EXE",
+            "C:\\q162\\tool.EXE",
+            "C:\\q163\\tool.EXE",
+            "C:\\q164\\tool.EXE",
+            "C:\\q165\\tool.EXE",
+            "C:\\q166\\tool.EXE",
+            "C:\\q167\\tool.EXE",
+            "C:\\q168\\tool.EXE",
+            "C:\\q169\\tool.EXE",
+            "C:\\q170\\tool.EXE",
+            "C:\\q171\\tool.EXE",
+            "C:\\q172\\tool.EXE",
+            "C:\\q173\\tool.EXE",
+            "C:\\q174\\tool.EXE",
+            "C:\\q175\\tool.EXE",
+            "C:\\q176\\tool.EXE",
+            "C:\\q177\\tool.EXE",
+            "C:\\q178\\tool.EXE",
+            "C:\\q179\\tool.EXE",
+            "C:\\q180\\tool.EXE",
+            "C:\\q181\\tool.EXE",
+            "C:\\q182\\tool.EXE",
+            "C:\\q183\\tool.EXE",
+            "C:\\q184\\tool.EXE",
+            "C:\\q185\\tool.EXE",
+            "C:\\q186\\tool.EXE",
+            "C:\\q187\\tool.EXE",
+            "C:\\q188\\tool.EXE",
+            "C:\\q189\\tool.EXE",
+            "C:\\q190\\tool.EXE",
+            "C:\\q191\\tool.EXE",
+            "C:\\q192\\tool.EXE",
+            "C:\\q193\\tool.EXE",
+            "C:\\q194\\tool.EXE",
+            "C:\\q195\\tool.EXE",
+            "C:\\q196\\tool.EXE",
+            "C:\\q197\\tool.EXE",
+            "C:\\q198\\tool.EXE",
+            "C:\\q199\\tool.EXE",
+            "C:\\q200\\tool.EXE",
+            "C:\\q201\\tool.EXE",
+            "C:\\q202\\tool.EXE",
+            "C:\\q203\\tool.EXE",
+            "C:\\q204\\tool.EXE",
+            "C:\\q205\\tool.EXE",
+            "C:\\q206\\tool.EXE",
+            "C:\\q207\\tool.EXE",
+            "C:\\q208\\tool.EXE",
+            "C:\\q209\\tool.EXE",
+            "C:\\q210\\tool.EXE",
+            "C:\\q211\\tool.EXE",
+            "C:\\q212\\tool.EXE",
+            "C:\\q213\\tool.EXE",
+            "C:\\q214\\tool.EXE",
+            "C:\\q215\\tool.EXE",
+            "C:\\q216\\tool.EXE",
+            "C:\\q217\\tool.EXE",
+            "C:\\q218\\tool.EXE",
+            "C:\\q219\\tool.EXE",
+            "C:\\q220\\tool.EXE",
+            "C:\\q221\\tool.EXE",
+            "C:\\q222\\tool.EXE",
+            "C:\\q223\\tool.EXE",
+            "C:\\q224\\tool.EXE",
+            "C:\\q225\\tool.EXE",
+            "C:\\q226\\tool.EXE",
+            "C:\\q227\\tool.EXE",
+            "C:\\q228\\tool.EXE",
+            "C:\\q229\\tool.EXE",
+            "C:\\q230\\tool.EXE",
+            "C:\\q231\\tool.EXE",
+            "C:\\q232\\tool.EXE",
+            "C:\\q233\\tool.EXE",
+            "C:\\q234\\tool.EXE",
+            "C:\\q235\\tool.EXE",
+            "C:\\q236\\tool.EXE",
+            "C:\\q237\\tool.EXE",
+            "C:\\q238\\tool.EXE",
+            "C:\\q239\\tool.EXE",
+            "C:\\q240\\tool.EXE",
+            "C:\\q241\\tool.EXE",
+            "C:\\q242\\tool.EXE",
+            "C:\\q243\\tool.EXE",
+            "C:\\q244\\tool.EXE",
+            "C:\\q245\\tool.EXE",
+            "C:\\q246\\tool.EXE",
+            "C:\\q247\\tool.EXE",
+            "C:\\q248\\tool.EXE",
+            "C:\\q249\\tool.EXE",
+            "C:\\q250\\tool.EXE",
+            "C:\\q251\\tool.EXE",
+            "C:\\q252\\tool.EXE",
+            "C:\\q253\\tool.EXE",
+            "C:\\q254\\tool.EXE",
+            "C:\\q255\\tool.EXE",
+            "C:\\q256\\tool.EXE"
+          ]
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "inspection-limit"
+          ]
+        },
+        "retainedCandidates": 256,
+        "omittedCandidateCountAtLeast": 1
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "pathext-unset",
+      "aspect": "PATHEXT",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools",
+        "PATHEXT": null,
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "extensions": [
+          ".COM",
+          ".EXE",
+          ".BAT",
+          ".CMD"
+        ],
+        "defaultUsed": true,
+        "infoCodes": [
+          "pathext-default-used"
+        ],
+        "powerShellSupplement": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "pathext-empty",
+      "aspect": "PATHEXT",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools",
+        "PATHEXT": "",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "extensions": [
+          ".COM",
+          ".EXE",
+          ".BAT",
+          ".CMD"
+        ],
+        "defaultUsed": true,
+        "infoCodes": [
+          "pathext-default-used"
+        ],
+        "powerShellSupplement": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "pathext-only-separators",
+      "aspect": "PATHEXT",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools",
+        "PATHEXT": ";;",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "extensions": [
+          ".COM",
+          ".EXE",
+          ".BAT",
+          ".CMD"
+        ],
+        "defaultUsed": true,
+        "infoCodes": [
+          "pathext-default-used"
+        ],
+        "powerShellSupplement": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "pathext-trim-dedup",
+      "aspect": "PATHEXT",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools",
+        "PATHEXT": ".exe; .CMD ;.EXE;;",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "extensions": [
+          ".EXE",
+          ".CMD"
+        ],
+        "sourceIndices": [
+          0,
+          1
+        ],
+        "infoCodes": [
+          "pathext-entry-ignored"
+        ],
+        "powerShellSupplement": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "pathext-ps1-already-present",
+      "aspect": "PATHEXT",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools",
+        "PATHEXT": ".EXE;.PS1",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "extensions": [
+          ".EXE",
+          ".PS1"
+        ],
+        "powerShellSupplement": false
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "pathext-invalid-no-dot",
+      "aspect": "PATHEXT",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools",
+        "PATHEXT": "EXE",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "discovery-incomplete"
+          ]
+        },
+        "extensions": [],
+        "defaultUsed": false,
+        "powerShellSupplement": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "pathext-invalid-quoted",
+      "aspect": "PATHEXT",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools",
+        "PATHEXT": "\".EXE\"",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "discovery-incomplete"
+          ]
+        },
+        "extensions": [],
+        "defaultUsed": false,
+        "powerShellSupplement": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "pathext-invalid-compound",
+      "aspect": "PATHEXT",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools",
+        "PATHEXT": ".tar.gz",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "discovery-incomplete"
+          ]
+        },
+        "extensions": [],
+        "defaultUsed": false,
+        "powerShellSupplement": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "pathext-mixed-valid-invalid",
+      "aspect": "PATHEXT",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools",
+        "PATHEXT": ".EXE;*.CMD",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "discovery-incomplete"
+          ]
+        },
+        "extensions": [
+          ".EXE"
+        ],
+        "defaultUsed": false,
+        "powerShellSupplement": true
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "pathext-33-nonempty",
+      "aspect": "PATHEXT",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools",
+        "PATHEXT": ".X0;.X1;.X2;.X3;.X4;.X5;.X6;.X7;.X8;.X9;.X10;.X11;.X12;.X13;.X14;.X15;.X16;.X17;.X18;.X19;.X20;.X21;.X22;.X23;.X24;.X25;.X26;.X27;.X28;.X29;.X30;.X31;.X32",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "inspection-limit"
+          ]
+        },
+        "consideredNonemptyTokens": 32,
+        "firstUninspectedRawIndex": 32
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "pathext-duplicates-consume-budget",
+      "aspect": "PATHEXT",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools",
+        "PATHEXT": ".EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE;.EXE",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": false,
+          "reasons": [
+            "inspection-limit"
+          ]
+        },
+        "extensions": [
+          ".EXE"
+        ],
+        "consideredNonemptyTokens": 32
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "pathext-unused-for-explicit-extension",
+      "aspect": "PATHEXT",
+      "input": {
+        "query": {
+          "mode": "name",
+          "value": "tool.cmd"
+        },
+        "workingDirectory": "C:\\repo",
+        "PATH": "C:\\Tools",
+        "PATHEXT": "invalid",
+        "filesystemModel": {
+          "defaultDirectoryStatus": "directory"
+        }
+      },
+      "expected": {
+        "discoveryCoverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "exactNameOnly": "tool.cmd",
+        "pathextConsulted": false
+      },
+      "authoredNotObserved": true
+    }
+  ]
+}

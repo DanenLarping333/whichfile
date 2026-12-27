@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Actual trusted synthetic Windows probes; not product/fixture execution.",
+  "nonElevatedAttempt": "PowerShell required administrator privileges; Node fs.symlinkSync returned EPERM.",
+  "elevatedProbe": {
+    "Purpose": "Observed Windows symlink behavior using trusted synthetic scripts, not product tests or fixture execution.",
+    "OS": "Microsoft Windows NT 10.0.26300.0",
+    "ProbePowerShell": "7.6.9",
+    "ProfileLoaded": false,
+    "ExecutionPolicyChanged": false,
+    "Scripts": "Only print a fixed marker, invocation path and base directory.",
+    "Links": [
+      {
+        "Entry": "cmd-to-txt.cmd",
+        "Target": "body.txt",
+        "Created": true,
+        "Error": null
+      },
+      {
+        "Entry": "cmd-to-cmd.cmd",
+        "Target": "real.cmd",
+        "Created": true,
+        "Error": null
+      },
+      {
+        "Entry": "cmd-no-extension",
+        "Target": "real.cmd",
+        "Created": true,
+        "Error": null
+      },
+      {
+        "Entry": "ps1-to-txt.ps1",
+        "Target": "script.txt",
+        "Created": true,
+        "Error": null
+      },
+      {
+        "Entry": "ps1-to-ps1.ps1",
+        "Target": "real.ps1",
+        "Created": true,
+        "Error": null
+      },
+      {
+        "Entry": "ps1-no-extension",
+        "Target": "real.ps1",
+        "Created": true,
+        "Error": null
+      }
+    ],
+    "Results": [
+      {
+        "Id": "cmd-control",
+        "Host": "cmd.exe",
+        "Entry": "targets/real.cmd",
+        "ExitCode": 0,
+        "SyntheticMarkerObserved": true,
+        "Stdout": "SYNTHETIC-CMD\r\nENTRY=<SANDBOX>\\targets\\real.cmd\r\nBASE=<SANDBOX>\\targets\\\r\n",
+        "Stderr": ""
+      },
+      {
+        "Id": "cmd-cmd-to-txt.cmd",
+        "Host": "cmd.exe",
+        "Entry": "entries/cmd-to-txt.cmd",
+        "ExitCode": 0,
+        "SyntheticMarkerObserved": true,
+        "Stdout": "SYNTHETIC-CMD\r\nENTRY=<SANDBOX>\\entries\\cmd-to-txt.cmd\r\nBASE=<SANDBOX>\\entries\\\r\n",
+        "Stderr": ""
+      },
+      {
+        "Id": "cmd-cmd-to-cmd.cmd",
+        "Host": "cmd.exe",
+        "Entry": "entries/cmd-to-cmd.cmd",
+        "ExitCode": 0,
+        "SyntheticMarkerObserved": true,
+        "Stdout": "SYNTHETIC-CMD\r\nENTRY=<SANDBOX>\\entries\\cmd-to-cmd.cmd\r\nBASE=<SANDBOX>\\entries\\\r\n",
+        "Stderr": ""
+      },
+      {
+        "Id": "cmd-cmd-no-extension",
+        "Host": "cmd.exe",
+        "Entry": "entries/cmd-no-extension",
+        "ExitCode": 1,
+        "SyntheticMarkerObserved": false,
+        "Stdout": "",
+        "Stderr": "'<SANDBOX>\\entries\\cmd-no-extension' is not recognized as an internal or external command,\r\noperable program or batch file.\r\n"
+      },
+      {
+        "Id": "PowerShell7-control",
+        "Host": "pwsh.exe",
+        "Entry": "targets/real.ps1",
+        "ExitCode": 0,
+        "SyntheticMarkerObserved": true,
+        "Stdout": "SYNTHETIC-PS1\r\nENTRY=<SANDBOX>\\targets\\real.ps1\r\nBASE=<SANDBOX>\\targets\r\n",
+        "Stderr": ""
+      },
+      {
+        "Id": "PowerShell7-ps1-to-txt.ps1",
+        "Host": "pwsh.exe",
+        "Entry": "entries/ps1-to-txt.ps1",
+        "ExitCode": 0,
+        "SyntheticMarkerObserved": true,
+        "Stdout": "SYNTHETIC-PS1\r\nENTRY=<SANDBOX>\\entries\\ps1-to-txt.ps1\r\nBASE=<SANDBOX>\\entries\r\n",
+        "Stderr": ""
+      },
+      {
+        "Id": "PowerShell7-ps1-to-ps1.ps1",
+        "Host": "pwsh.exe",
+        "Entry": "entries/ps1-to-ps1.ps1",
+        "ExitCode": 0,
+        "SyntheticMarkerObserved": true,
+        "Stdout": "SYNTHETIC-PS1\r\nENTRY=<SANDBOX>\\entries\\ps1-to-ps1.ps1\r\nBASE=<SANDBOX>\\entries\r\n",
+        "Stderr": ""
+      },
+      {
+        "Id": "PowerShell7-ps1-no-extension",
+        "Host": "pwsh.exe",
+        "Entry": "entries/ps1-no-extension",
+        "ExitCode": 64,
+        "SyntheticMarkerObserved": false,
+        "Stdout": "",
+        "Stderr": "Processing -File '<SANDBOX>\\entries\\ps1-no-extension' failed because the file does not have a '.ps1' extension. Specify a valid PowerShell script file name, and then try again.\r\n"
+      },
+      {
+        "Id": "WindowsPowerShell-control",
+        "Host": "powershell.exe",
+        "Entry": "targets/real.ps1",
+        "ExitCode": 1,
+        "SyntheticMarkerObserved": false,
+        "Stdout": "",
+        "Stderr": "File <SANDBOX>\\targets\\real.ps1 cannot be \r\nloaded because running scripts is disabled on this system. For more information, see about_Execution_Policies at \r\nhttps:/go.microsoft.com/fwlink/?LinkID=135170.\r\n    + CategoryInfo          : SecurityError: (:) [], ParentContainsErrorRecordException\r\n    + FullyQualifiedErrorId : UnauthorizedAccess\r\n"
+      },
+      {
+        "Id": "WindowsPowerShell-ps1-to-txt.ps1",
+        "Host": "powershell.exe",
+        "Entry": "entries/ps1-to-txt.ps1",
+        "ExitCode": 1,
+        "SyntheticMarkerObserved": false,
+        "Stdout": "",
+        "Stderr": "File <SANDBOX>\\entries\\ps1-to-txt.ps1 cannot \r\nbe loaded because running scripts is disabled on this system. For more information, see about_Execution_Policies at \r\nhttps:/go.microsoft.com/fwlink/?LinkID=135170.\r\n    + CategoryInfo          : SecurityError: (:) [], ParentContainsErrorRecordException\r\n    + FullyQualifiedErrorId : UnauthorizedAccess\r\n"
+      },
+      {
+        "Id": "WindowsPowerShell-ps1-to-ps1.ps1",
+        "Host": "powershell.exe",
+        "Entry": "entries/ps1-to-ps1.ps1",
+        "ExitCode": 1,
+        "SyntheticMarkerObserved": false,
+        "Stdout": "",
+        "Stderr": "File <SANDBOX>\\entries\\ps1-to-ps1.ps1 cannot \r\nbe loaded because running scripts is disabled on this system. For more information, see about_Execution_Policies at \r\nhttps:/go.microsoft.com/fwlink/?LinkID=135170.\r\n    + CategoryInfo          : SecurityError: (:) [], ParentContainsErrorRecordException\r\n    + FullyQualifiedErrorId : UnauthorizedAccess\r\n"
+      },
+      {
+        "Id": "WindowsPowerShell-ps1-no-extension",
+        "Host": "powershell.exe",
+        "Entry": "entries/ps1-no-extension",
+        "ExitCode": -196608,
+        "SyntheticMarkerObserved": false,
+        "Stdout": "Windows PowerShell 5.1\r\nCopyright (C) Microsoft Corporation. All rights reserved.\r\n\r\n",
+        "Stderr": "Processing -File '<SANDBOX>\\entries\\ps1-no-extension' failed because the file does not have a '.ps1' extension. Specify a valid Windows PowerShell script file name, and then try again.\r\n"
+      }
+    ],
+    "ProductParserImplemented": false,
+    "ExistingFixturesExecuted": false
+  },
+  "powerShellDefinitionProbe": [
+    {
+      "Entry": "targets\\real.ps1",
+      "ExitCode": 0,
+      "Stdout": "SYNTHETIC-DEFINITION\r\nDEFINITION=<SANDBOX>\\targets\\real.ps1\r\nBASE=<SANDBOX>\\targets\r\n",
+      "Stderr": ""
+    },
+    {
+      "Entry": "entries\\ps1-to-txt.ps1",
+      "ExitCode": 0,
+      "Stdout": "SYNTHETIC-DEFINITION\r\nDEFINITION=<SANDBOX>\\entries\\ps1-to-txt.ps1\r\nBASE=<SANDBOX>\\entries\r\n",
+      "Stderr": ""
+    },
+    {
+      "Entry": "entries\\ps1-to-ps1.ps1",
+      "ExitCode": 0,
+      "Stdout": "SYNTHETIC-DEFINITION\r\nDEFINITION=<SANDBOX>\\entries\\ps1-to-ps1.ps1\r\nBASE=<SANDBOX>\\entries\r\n",
+      "Stderr": ""
+    }
+  ],
+  "limitations": [
+    "Explicit cmd /c and PowerShell -File invocations only.",
+    "Windows PowerShell 5.1 controls and link scripts were blocked by execution policy; no successful semantics claim for that host.",
+    "No policy/Developer Mode change; no product fixture was executed.",
+    "Directory junction identity and case-sensitive filesystem behavior remain separate validation tasks."
+  ]
+}

@@ -1,0 +1,555 @@
+{
+  "schemaVersion": 1,
+  "outputContractVersion": 2,
+  "purpose": "Synthetic facts and partial expected report projections, not complete reports or executed product tests.",
+  "cases": [
+    {
+      "id": "healthy-script-external-runtime",
+      "facts": {
+        "wrapper": "recognized-npm",
+        "script": "regular-file",
+        "localNode": "missing",
+        "templateId": "npm-cmd-shim-9.0.2-node-cmd"
+      },
+      "expected": {
+        "scriptTarget": {
+          "status": "present",
+          "reasonCode": null
+        },
+        "runtime": {
+          "status": "external",
+          "reasonCode": "runtime-external",
+          "selectedAlternative": 1,
+          "alternatives": [
+            {
+              "kind": "relative-file",
+              "reference": "node.exe",
+              "status": "missing",
+              "reasonCode": "path-not-found"
+            },
+            {
+              "kind": "bare-command",
+              "reference": "node",
+              "status": "external",
+              "reasonCode": "runtime-external",
+              "path": null,
+              "nodeId": null
+            }
+          ]
+        },
+        "coverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "traceStatus": "resolved",
+        "exitCode": 0,
+        "findings": [
+          {
+            "reasonCode": "runtime-external",
+            "level": "info"
+          }
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "missing-script-external-runtime",
+      "facts": {
+        "wrapper": "recognized-npm",
+        "script": "missing",
+        "localNode": "missing",
+        "templateId": "npm-cmd-shim-9.0.2-node-cmd"
+      },
+      "expected": {
+        "scriptTarget": {
+          "status": "missing",
+          "reasonCode": "target-missing"
+        },
+        "scriptNode": {
+          "status": "missing",
+          "reasonCode": "path-not-found"
+        },
+        "runtime": {
+          "status": "external",
+          "reasonCode": "runtime-external",
+          "selectedAlternative": 1,
+          "alternatives": [
+            {
+              "kind": "relative-file",
+              "reference": "node.exe",
+              "status": "missing",
+              "reasonCode": "path-not-found"
+            },
+            {
+              "kind": "bare-command",
+              "reference": "node",
+              "status": "external",
+              "reasonCode": "runtime-external",
+              "path": null,
+              "nodeId": null
+            }
+          ]
+        },
+        "coverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "traceStatus": "missing",
+        "exitCode": 1,
+        "findings": [
+          {
+            "reasonCode": "target-missing",
+            "level": "error"
+          },
+          {
+            "reasonCode": "runtime-external",
+            "level": "info"
+          }
+        ]
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "directory-script-external-runtime",
+      "facts": {
+        "wrapper": "recognized-npm",
+        "script": "directory",
+        "localNode": "missing",
+        "templateId": "npm-cmd-shim-9.0.2-node-cmd"
+      },
+      "expected": {
+        "scriptTarget": {
+          "status": "unusable",
+          "reasonCode": "not-a-file"
+        },
+        "runtime": {
+          "status": "external",
+          "reasonCode": "runtime-external",
+          "selectedAlternative": 1,
+          "alternatives": [
+            {
+              "kind": "relative-file",
+              "reference": "node.exe",
+              "status": "missing",
+              "reasonCode": "path-not-found"
+            },
+            {
+              "kind": "bare-command",
+              "reference": "node",
+              "status": "external",
+              "reasonCode": "runtime-external",
+              "path": null,
+              "nodeId": null
+            }
+          ]
+        },
+        "coverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "traceStatus": "unusable",
+        "exitCode": 1
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "local-runtime-directory",
+      "facts": {
+        "wrapper": "recognized-npm",
+        "script": "regular-file",
+        "localNode": "directory"
+      },
+      "expected": {
+        "runtime": {
+          "status": "unusable",
+          "reasonCode": "not-a-file",
+          "selectedAlternative": 0
+        },
+        "coverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "traceStatus": "unusable",
+        "exitCode": 1
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "local-runtime-access-denied",
+      "facts": {
+        "wrapper": "recognized-npm",
+        "script": "regular-file",
+        "localNode": "EACCES"
+      },
+      "expected": {
+        "runtime": {
+          "status": "unresolved",
+          "reasonCode": "access-denied",
+          "selectedAlternative": null
+        },
+        "coverage": {
+          "complete": false,
+          "reasons": [
+            "access-denied"
+          ]
+        },
+        "traceStatus": "unreadable",
+        "exitCode": 2
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "before-parser-invalid-encoding",
+      "facts": {
+        "npmTemplateRecognized": false,
+        "failure": "invalid-encoding"
+      },
+      "expected": {
+        "scriptTarget": {
+          "status": "unknown",
+          "rawReference": null,
+          "path": null,
+          "nodeId": null,
+          "reasonCode": "invalid-encoding"
+        },
+        "runtime": {
+          "status": "unresolved",
+          "selectedAlternative": null,
+          "alternatives": [],
+          "reasonCode": "invalid-encoding"
+        },
+        "coverage": {
+          "complete": false,
+          "reasons": [
+            "invalid-encoding"
+          ]
+        },
+        "traceStatus": "unreadable",
+        "exitCode": 2
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "before-parser-unsupported-encoding",
+      "facts": {
+        "npmTemplateRecognized": false,
+        "failure": "unsupported-encoding"
+      },
+      "expected": {
+        "scriptTarget": {
+          "status": "unknown",
+          "rawReference": null,
+          "path": null,
+          "nodeId": null,
+          "reasonCode": "unsupported-encoding"
+        },
+        "runtime": {
+          "status": "unresolved",
+          "selectedAlternative": null,
+          "alternatives": [],
+          "reasonCode": "unsupported-encoding"
+        },
+        "coverage": {
+          "complete": false,
+          "reasons": [
+            "unsupported-encoding"
+          ]
+        },
+        "traceStatus": "unreadable",
+        "exitCode": 2
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "before-parser-access-denied",
+      "facts": {
+        "npmTemplateRecognized": false,
+        "failure": "access-denied"
+      },
+      "expected": {
+        "scriptTarget": {
+          "status": "unknown",
+          "rawReference": null,
+          "path": null,
+          "nodeId": null,
+          "reasonCode": "access-denied"
+        },
+        "runtime": {
+          "status": "unresolved",
+          "selectedAlternative": null,
+          "alternatives": [],
+          "reasonCode": "access-denied"
+        },
+        "coverage": {
+          "complete": false,
+          "reasons": [
+            "access-denied"
+          ]
+        },
+        "traceStatus": "unreadable",
+        "exitCode": 2
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "before-parser-read-failed",
+      "facts": {
+        "npmTemplateRecognized": false,
+        "failure": "read-failed"
+      },
+      "expected": {
+        "scriptTarget": {
+          "status": "unknown",
+          "rawReference": null,
+          "path": null,
+          "nodeId": null,
+          "reasonCode": "read-failed"
+        },
+        "runtime": {
+          "status": "unresolved",
+          "selectedAlternative": null,
+          "alternatives": [],
+          "reasonCode": "read-failed"
+        },
+        "coverage": {
+          "complete": false,
+          "reasons": [
+            "read-failed"
+          ]
+        },
+        "traceStatus": "unreadable",
+        "exitCode": 2
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "before-parser-cycle",
+      "facts": {
+        "npmTemplateRecognized": false,
+        "failure": "cycle-detected"
+      },
+      "expected": {
+        "scriptTarget": {
+          "status": "unknown",
+          "rawReference": null,
+          "path": null,
+          "nodeId": null,
+          "reasonCode": "cycle-detected"
+        },
+        "runtime": {
+          "status": "unresolved",
+          "selectedAlternative": null,
+          "alternatives": [],
+          "reasonCode": "cycle-detected"
+        },
+        "coverage": {
+          "complete": false,
+          "reasons": [
+            "cycle-detected"
+          ]
+        },
+        "traceStatus": "cycle",
+        "exitCode": 2
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "before-parser-limit",
+      "facts": {
+        "npmTemplateRecognized": false,
+        "failure": "inspection-limit"
+      },
+      "expected": {
+        "scriptTarget": {
+          "status": "unknown",
+          "rawReference": null,
+          "path": null,
+          "nodeId": null,
+          "reasonCode": "inspection-limit"
+        },
+        "runtime": {
+          "status": "unresolved",
+          "selectedAlternative": null,
+          "alternatives": [],
+          "reasonCode": "inspection-limit"
+        },
+        "coverage": {
+          "complete": false,
+          "reasons": [
+            "inspection-limit"
+          ]
+        },
+        "traceStatus": "limited",
+        "exitCode": 2
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "before-parser-changed",
+      "facts": {
+        "npmTemplateRecognized": false,
+        "failure": "filesystem-changed"
+      },
+      "expected": {
+        "scriptTarget": {
+          "status": "unknown",
+          "rawReference": null,
+          "path": null,
+          "nodeId": null,
+          "reasonCode": "filesystem-changed"
+        },
+        "runtime": {
+          "status": "unresolved",
+          "selectedAlternative": null,
+          "alternatives": [],
+          "reasonCode": "filesystem-changed"
+        },
+        "coverage": {
+          "complete": false,
+          "reasons": [
+            "filesystem-changed"
+          ]
+        },
+        "traceStatus": "unreadable",
+        "exitCode": 2
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "explicit-launcher-missing",
+      "facts": {
+        "npmReferenceReached": false,
+        "requiredLauncherMissing": true
+      },
+      "expected": {
+        "missingNode": {
+          "status": "missing",
+          "reasonCode": "path-not-found"
+        },
+        "scriptTarget": {
+          "status": "not-applicable",
+          "rawReference": null,
+          "path": null,
+          "nodeId": null,
+          "reasonCode": null
+        },
+        "runtime": {
+          "status": "not-applicable",
+          "selectedAlternative": null,
+          "alternatives": [],
+          "reasonCode": null
+        },
+        "finding": {
+          "reasonCode": "launcher-missing",
+          "level": "error"
+        },
+        "coverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "traceStatus": "missing",
+        "exitCode": 1
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "literal-next-launcher-missing",
+      "facts": {
+        "npmReferenceReached": false,
+        "requiredLauncherMissing": true
+      },
+      "expected": {
+        "missingNode": {
+          "status": "missing",
+          "reasonCode": "path-not-found"
+        },
+        "scriptTarget": {
+          "status": "not-applicable",
+          "rawReference": null,
+          "path": null,
+          "nodeId": null,
+          "reasonCode": null
+        },
+        "runtime": {
+          "status": "not-applicable",
+          "selectedAlternative": null,
+          "alternatives": [],
+          "reasonCode": null
+        },
+        "finding": {
+          "reasonCode": "target-missing",
+          "level": "error"
+        },
+        "coverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "traceStatus": "missing",
+        "exitCode": 1
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "empty-path-entry-is-not-partial",
+      "facts": {
+        "emptyPathEntry": true,
+        "knownHealthyCandidate": true
+      },
+      "expected": {
+        "infoCode": "path-entry-ignored",
+        "coverage": {
+          "complete": true,
+          "reasons": []
+        },
+        "exitCode": 0
+      },
+      "authoredNotObserved": true
+    },
+    {
+      "id": "missing-target-and-real-discovery-gap",
+      "facts": {
+        "script": "missing",
+        "localNode": "missing",
+        "pathDirectory": "EACCES",
+        "templateId": "npm-cmd-shim-9.0.2-node-cmd"
+      },
+      "expected": {
+        "scriptTarget": {
+          "status": "missing",
+          "reasonCode": "target-missing"
+        },
+        "runtime": {
+          "status": "external",
+          "reasonCode": "runtime-external",
+          "selectedAlternative": 1,
+          "alternatives": [
+            {
+              "kind": "relative-file",
+              "reference": "node.exe",
+              "status": "missing",
+              "reasonCode": "path-not-found"
+            },
+            {
+              "kind": "bare-command",
+              "reference": "node",
+              "status": "external",
+              "reasonCode": "runtime-external",
+              "path": null,
+              "nodeId": null
+            }
+          ]
+        },
+        "coverage": {
+          "complete": false,
+          "reasons": [
+            "access-denied"
+          ]
+        },
+        "exitCode": 2,
+        "requiredErrorFinding": "target-missing"
+      },
+      "authoredNotObserved": true
+    }
+  ],
+  "projectionPolicy": "Expected objects are deliberately partial; runtime alternatives use the actual contract alternatives array. Missing IDs/absolute paths remain unspecified, not fabricated."
+}

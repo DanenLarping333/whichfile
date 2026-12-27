@@ -1,0 +1,2 @@
+# Preserve LF on test/fixtures/.gitattributes across Windows checkouts with core.autocrlf=true.
+test/fixtures/.gitattributes text eol=lf

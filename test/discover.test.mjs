@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { discoverCandidates } from "../src/discover.mjs";
+import { classifyWindowsPathToken, discoverCandidates } from "../src/discover.mjs";
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SCENARIOS_PATH = path.join(
@@ -367,4 +367,51 @@ test("regression P1: distinct PATH entries sharing physical directory identity p
   assert.deepEqual(res.candidates[1].origins, [
     { source: "path", pathIndex: 1, extensionSource: "pathext", pathextIndex: 0 },
   ]);
+});
+
+test("device namespace spellings with forward or mixed separators never reach filesystem probes", () => {
+  for (const value of [
+    "\\\\.\\NUL", "//./NUL", "\\\\?\\C:\\Windows", "//?/C:/Windows",
+    "\\\\?/C:/Windows", "//?\\C:\\Windows", "\\/./NUL", "/\\?\\C:/Windows",
+  ]) {
+    let probes = 0;
+    const fsAdapter = {
+      probeDirectory() { probes += 1; throw new Error("Namespace reached directory probe"); },
+      probeCandidateInDirectory() { probes += 1; throw new Error("Namespace reached candidate probe"); },
+    };
+    const nameResult = discoverCandidates({
+      query: { mode: "name", value: "tool" },
+      workingDirectory: "C:\\review",
+      env: { PATH: value, PATHEXT: ".CMD" }, fsAdapter,
+    });
+    assert.equal(probes, 0, value);
+    assert.equal(nameResult.discoveryCoverage.complete, false, value);
+    assert.ok(nameResult.discoveryCoverage.reasons.includes("discovery-incomplete"), value);
+    const explicit = discoverCandidates({
+      query: { mode: "file", value }, workingDirectory: "C:\\review", env: {}, fsAdapter,
+    });
+    assert.equal(explicit.fatalError?.reasonCode, "invalid-arguments", value);
+    assert.equal(probes, 0, value);
+  }
+});
+
+test("forward-slash UNC paths preserve absolute classification and ordinary paths still work", () => {
+  const seen = [];
+  const unc = classifyWindowsPathToken("//server/share", "C:\\review");
+  assert.equal(unc.ok, true);
+  assert.equal(unc.isRelative, false);
+  assert.equal(classifyWindowsPathToken("relative/bin", "C:\\review").isRelative, true);
+  const result = discoverCandidates({
+    query: { mode: "name", value: "tool" }, workingDirectory: "C:\\review",
+    env: { PATH: "//server/share;C:/tools;relative/bin", PATHEXT: ".CMD" },
+    fsAdapter: {
+      probeDirectory(value) {
+        seen.push(value);
+        return { status: "directory", identityKey: null, entries: [] };
+      },
+      probeCandidateInDirectory() { return { exists: false }; },
+    },
+  });
+  assert.equal(result.discoveryCoverage.complete, true);
+  assert.deepEqual(seen, ["\\\\server\\share\\", "C:\\tools", "C:\\review\\relative\\bin"]);
 });

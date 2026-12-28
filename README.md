@@ -43,7 +43,7 @@ whichfile --version
 ```
 
 - `<name>` searches `PATH` directories for a single command basename. Names containing `\` or `/` are rejected; use `--file <path>` for file paths.
-- `--file <path>` inspects one launcher path directly (relative paths resolve against the current working directory).
+- `--file <path>` inspects one launcher path directly (relative paths resolve against the current working directory). Windows device namespaces are rejected after separator normalization, including forward-slash and mixed-separator spellings.
 - `--json` writes a single Contract v2 JSON object (`schemaVersion: 2`) followed by `LF` to `stdout`.
 - `--` ends option parsing. Put flags before it; use `--json --file -- '-tool name & [literal] %!#++.cmd'` in PowerShell for a leading-dash file path. Shell quoting and CMD percent expansion still belong to the invoking shell; whichfile never evaluates the path as shell code.
 - Text reports begin with a three-line diagnosis: candidate count, confirmed distinct script target-group count, first broken chain location if detected, and coverage. Native executables and unknown targets do not create script target groups.

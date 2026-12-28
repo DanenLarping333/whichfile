@@ -55,35 +55,38 @@ export function hasExplicitExtension(commandName) {
 }
 
 export function classifyWindowsPathToken(unquotedToken, workingDirectory) {
-  if (DEVICE_NAMESPACE_RE.test(unquotedToken)) {
+  // Normalize separators before lexical checks so mixed spellings cannot hide
+  // device namespaces or misclassify an absolute UNC path as relative.
+  const token = unquotedToken.replace(/\//g, "\\");
+  if (DEVICE_NAMESPACE_RE.test(token)) {
     return { ok: false, reasonCode: "discovery-incomplete" };
   }
-  if (unquotedToken.startsWith("\\\\")) {
-    if (!UNC_SHARE_ROOT_RE.test(unquotedToken)) {
+  if (token.startsWith("\\\\")) {
+    if (!UNC_SHARE_ROOT_RE.test(token)) {
       return { ok: false, reasonCode: "discovery-incomplete" };
     }
     return {
       ok: true,
-      resolvedPath: path.win32.normalize(unquotedToken),
+      resolvedPath: path.win32.normalize(token),
       isRelative: false,
     };
   }
-  if (DRIVE_ABSOLUTE_RE.test(unquotedToken)) {
+  if (DRIVE_ABSOLUTE_RE.test(token)) {
     return {
       ok: true,
-      resolvedPath: path.win32.normalize(unquotedToken),
+      resolvedPath: path.win32.normalize(token),
       isRelative: false,
     };
   }
-  if (DRIVE_RELATIVE_RE.test(unquotedToken)) {
+  if (DRIVE_RELATIVE_RE.test(token)) {
     return { ok: false, reasonCode: "discovery-incomplete" };
   }
-  if (ROOTED_NO_DRIVE_RE.test(unquotedToken)) {
+  if (ROOTED_NO_DRIVE_RE.test(token)) {
     return { ok: false, reasonCode: "discovery-incomplete" };
   }
   return {
     ok: true,
-    resolvedPath: path.win32.resolve(workingDirectory, unquotedToken),
+    resolvedPath: path.win32.resolve(workingDirectory, token),
     isRelative: true,
   };
 }

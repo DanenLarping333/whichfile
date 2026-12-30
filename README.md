@@ -12,7 +12,7 @@ Inspect Windows command launchers and trace supported wrappers without running t
 - It does not simulate PowerShell aliases, functions, cmdlets, profiles, execution policy, Windows Registry `App Paths`, or CMD association rules. Candidates are reported as `PATHEXT` matches, `PowerShell script` supplements, `extensionless file` matches, or `explicit file` entries rather than claiming a single shell winner.
 - Dynamic wrappers (such as Node's built-in `npm.cmd` and `npx.cmd` that execute `npm-prefix.js` to compute paths at runtime) do not match a static template and are reported as `unresolved` (`template-mismatch`).
 
-See [docs/supported-wrappers.md](docs/supported-wrappers.md) for the exact grammar and template catalog. See [discovery and physical identity](docs/discovery-and-identity.md) for PATH alias handling and script grouping. Measured comparisons with where.exe and Get-Command are in [real Windows cases](docs/real-world-cases.md).
+See [docs/supported-wrappers.md](docs/supported-wrappers.md) for the exact grammar and template catalog. See [discovery and physical identity](docs/discovery-and-identity.md) for PATH alias handling and script grouping. Measured comparisons with where.exe and Get-Command are in [real Windows cases](docs/real-world-cases.md). See [SECURITY.md](SECURITY.md) for the threat model, non-execution boundaries, and vulnerability reporting.
 
 ## Requirements
 

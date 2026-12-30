@@ -32,16 +32,16 @@ Every `--json` invocation (including fatal argument or platform errors) emits th
 | `schemaVersion` | integer | Always `2`. |
 | `query` | object \| `null` | `{ mode: "name" \| "file", value, workingDirectory }`, or `null` when CLI parsing failed before building a query. |
 | `coverage` | object | `{ complete: boolean, reasons: string[] }`. `reasons` is the deduplicated, sorted union of discovery and per-candidate incomplete reasons. |
-| `nodes` | array | Deduplicated graph nodes (`n1`, `n2`, ...) representing launchers, symlinks, scripts, and runtime references with `role`, `kind`, `status`, `path`, `invocationPath`, `realPath`, `templateId`, and `reasonCode`. |
+| `nodes` | array | Deduplicated graph nodes (`n1`, `n2`, ...) representing launchers, symlinks, scripts, and runtime references with `path`, `invocationPath`, `dispatchExtension`, `realPath`, `role`, `kind`, `status`, `templateId`, `reasonCode`, and `targetNodeId`. |
 | `candidates` | array | Discovered launcher entries (`c1`, `c2`, ...) in deterministic discovery order, each referencing `traceNodeIds`, `scriptTarget`, `runtime`, `targetGroupId`, `traceStatus`, and per-candidate `coverage`. |
 | `targetGroups` | array | Physical script-target equivalence groups (`g1`, `g2`, ...) with `targetNodeId` and `candidateIds`. Native executables and unresolved identities do not create script target groups. |
 | `findings` | array | Structured diagnostics (`f1`, `f2`, ...) with `reasonCode`, `level` (`info` \| `error` \| `incomplete`), `stage`, `message`, `candidateIds`, `nodeIds`, and `path`. |
-| `fatalError` | object \| `null` | `null` on non-fatal runs; `{ reasonCode, stage, message }` on fatal exit `3`. |
+| `fatalError` | object \| `null` | `null` on non-fatal runs; `{ reasonCode, stage, message }` on fatal exit `3` (`stage` is `"arguments"`, `"platform"`, or `"internal"`). |
 | `exitCode` | integer | Mirrors the CLI process exit code (`0`, `1`, `2`, or `3`). |
 
 ## Fatal Envelope (`exitCode: 3`)
 
-On invalid CLI arguments (`invalid-arguments`), unsupported host platform, or internal failure, `whichfile --json` still emits valid Contract v2 JSON:
+On invalid CLI arguments (`invalid-arguments`, `stage: "arguments"`), unsupported host platform (`unsupported-platform`, `stage: "platform"`), or internal failure (`internal-error`, `stage: "internal"`), `whichfile --json` writes a valid Contract v2 JSON object to `stdout` (in text mode, fatal errors write to `stderr`):
 
 ```json
 {
@@ -57,7 +57,7 @@ On invalid CLI arguments (`invalid-arguments`), unsupported host platform, or in
   "findings": [],
   "fatalError": {
     "reasonCode": "invalid-arguments",
-    "stage": "cli",
+    "stage": "arguments",
     "message": "Missing command name or --file <path>. Run 'whichfile --help' for usage."
   },
   "exitCode": 3

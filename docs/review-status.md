@@ -65,7 +65,7 @@ Post-fix verification runs (33 tests total):
 | Windows_NT 10.0.26300 x64, Git Bash (`--noprofile --norc`) | 26.13.1 | 32 | 0 | 1 |
 | Ubuntu 24.04.5, WSL2 (`WhichfileCI`), current working tree | 22.24.0 | 24 | 0 | 9 |
 
-GitHub-hosted Actions have not run yet because this repository remains local-only (not pushed or published).
+*(Historical snapshot at commit `23128ab` prior to publication; source has since been published to `DanenLarping333/whichfile` with hosted GitHub Actions CI green.)*
 
 ## Baseline validation history
 

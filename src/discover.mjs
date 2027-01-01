@@ -49,9 +49,27 @@ function getEnvValue(env, keyUpper) {
   return undefined;
 }
 
+const KNOWN_EXECUTABLE_EXTENSIONS = new Set([
+  ".COM",
+  ".EXE",
+  ".BAT",
+  ".CMD",
+  ".PS1",
+  ".VBS",
+  ".VBE",
+  ".JS",
+  ".JSE",
+  ".WSF",
+  ".WSH",
+  ".MSC",
+]);
+
 export function hasExplicitExtension(commandName) {
   const dotIdx = commandName.lastIndexOf(".");
-  return dotIdx > 0 && dotIdx < commandName.length - 1;
+  if (dotIdx <= 0 || dotIdx >= commandName.length - 1) {
+    return false;
+  }
+  return KNOWN_EXECUTABLE_EXTENSIONS.has(commandName.slice(dotIdx).toUpperCase());
 }
 
 export function classifyWindowsPathToken(unquotedToken, workingDirectory) {

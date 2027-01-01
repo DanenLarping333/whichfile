@@ -1,6 +1,8 @@
-# Release preparation checklist
+# Release preparation checklist (historical pre-publication record)
 
-Local preparation is complete. No repository or npm package was published. Current name: whichfile; planned repository: DanenLarping333/whichfile. Package version 0.1.0 remains a pre-release candidate, not an announced release.
+> Historical snapshot from 2026-12-27 prior to GitHub publication. Source has since been published to `DanenLarping333/whichfile` with hosted GitHub Actions CI green; npm publication remains deferred (`private: true`).
+
+Local preparation was completed before initial GitHub publication. Package version 0.1.0 remains source-only without an npm release.
 
 ## Name and ownership
 

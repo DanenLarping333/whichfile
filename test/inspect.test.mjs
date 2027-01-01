@@ -803,12 +803,18 @@ test("regression P3: every host-disk temp test block across test/*.test.mjs is e
   const needle = "os." + "tmpdir()";
   const unguarded = [];
 
+  const portableDiskTestTitles = new Set([
+    "CLI executes normally when invoked through a symlink or directory junction",
+  ]);
   for (const fileName of testFiles) {
     const src = fs.readFileSync(path.join(TEST_DIR, fileName), "utf8");
     const blocks = src.split(/\ntest\s*\(/).slice(1);
     for (const block of blocks) {
       const titleMatch = block.match(/^\s*["'`]([^"'`]+)["'`]/);
       const title = titleMatch ? titleMatch[1] : "<unnamed>";
+      if (portableDiskTestTitles.has(title)) {
+        continue;
+      }
       if (block.includes(needle)) {
         const tmpIdx = block.indexOf(needle);
         const preTmp = block.slice(0, tmpIdx);

@@ -10,6 +10,7 @@ Inspect Windows command launchers and trace supported wrappers without running t
 - It never executes, imports, dot-sources, or evaluates any inspected launcher or target script.
 - A `present` or `resolved` result means the referenced file exists on disk within static scope. It does not prove the binary or script is runnable, compatible, signed, or safe.
 - It does not simulate PowerShell aliases, functions, cmdlets, profiles, execution policy, Windows Registry `App Paths`, or CMD association rules. Candidates are reported as `PATHEXT` matches, `PowerShell script` supplements, `extensionless file` matches, or `explicit file` entries rather than claiming a single shell winner.
+- In `<name>` mode, `whichfile` searches `PATH` directories only; it does not implicitly search the current working directory (`cwd`) unless `.` or the current directory path is explicitly present in `PATH` (unlike `cmd.exe`, which checks `cwd` first).
 - Dynamic wrappers (such as Node's built-in `npm.cmd` and `npx.cmd` that execute `npm-prefix.js` to compute paths at runtime) do not match a static template and are reported as `unresolved` (`template-mismatch`).
 
 See [docs/supported-wrappers.md](docs/supported-wrappers.md) for the exact grammar and template catalog. See [discovery and physical identity](docs/discovery-and-identity.md) for PATH alias handling and script grouping. Measured comparisons with where.exe and Get-Command are in [real Windows cases](docs/real-world-cases.md). See [SECURITY.md](SECURITY.md) for the threat model, non-execution boundaries, and vulnerability reporting.
@@ -29,7 +30,7 @@ node bin/whichfile.mjs node
 node bin/whichfile.mjs --file 'C:\tools\example.cmd' --json
 ```
 
-No dependency installation is required. The package remains private during release preparation; no npm release is available from this repository yet. The intended repository is DanenLarping333/whichfile.
+No dependency installation is required. Source is published at `DanenLarping333/whichfile`; `package.json` remains `private: true` (no npm package release is published yet).
 
 ## Usage
 

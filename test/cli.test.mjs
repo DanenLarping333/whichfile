@@ -932,3 +932,37 @@ test("CLI handles a broken stdout pipe (EPIPE) without raw traceback or exit 1",
   assert.doesNotMatch(stderr, /Error:\s*EPIPE|Unhandled 'error' event|at\s+Socket\._write|at\s+WriteWrap/i);
   assert.equal(exitCode, 3, `Expected exit 3 on broken stdout pipe, got ${exitCode} (stderr=${stderr})`);
 });
+
+test("CLI executes normally when invoked through a symlink or directory junction", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "whichfile-link-"));
+  try {
+    const binDir = path.dirname(CLI_PATH);
+    const linkDir = path.join(tmp, "linked-bin");
+    if (process.platform === "win32") {
+      fs.symlinkSync(binDir, linkDir, "junction");
+    } else {
+      fs.symlinkSync(binDir, linkDir, "dir");
+    }
+    const viaLink = path.join(linkDir, "whichfile.mjs");
+    const res = spawnSync(process.execPath, [viaLink, "--version"], { encoding: "utf8" });
+    assert.equal(res.status, 0);
+    assert.match(res.stdout, /^\d+\.\d+\.\d+\r?\n$/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("text-mode fatalError returned by analyzeQuery is written to stderr, not stdout", () => {
+  const out = [];
+  const err = [];
+  const code = runCli({
+    argv: ["--file", "\\\\?\\C:\\tool.cmd"],
+    platform: "win32",
+    cwdFn: () => "C:\\work",
+    stdout: { write(chunk) { out.push(chunk); } },
+    stderr: { write(chunk) { err.push(chunk); } },
+  });
+  assert.equal(code, 3);
+  assert.equal(out.join(""), "");
+  assert.match(err.join(""), /invalid-arguments/i);
+});

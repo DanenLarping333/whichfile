@@ -248,6 +248,25 @@ test("conforms to all 36 authored PATH/PATHEXT discovery policy scenarios", () =
   }
 });
 
+test("dotted command names like python3.12 still probe PATHEXT to find python3.12.exe", () => {
+  const fsModel = buildSyntheticDiscoveryFs({
+    directories: { "C:\\bin": "directory" },
+    candidateFiles: ["C:\\bin\\python3.12.EXE"],
+  });
+  const res = discoverCandidates({
+    query: { mode: "name", value: "python3.12" },
+    workingDirectory: "C:\\work",
+    env: { PATH: "C:\\bin", PATHEXT: ".COM;.EXE;.BAT;.CMD" },
+    fsAdapter: fsModel,
+  });
+  assert.equal(res.fatalError, null);
+  assert.equal(res.diagnostics.pathextConsulted, true);
+  assert.deepEqual(
+    res.candidates.map((c) => c.path),
+    ["C:\\bin\\python3.12.EXE"]
+  );
+});
+
 test("portable discovery ignores directories named like commands and orders repeated identical PATH origins", () => {
   const fsModel = buildSyntheticDiscoveryFs({
     directories: {

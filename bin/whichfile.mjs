@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -291,11 +292,10 @@ export function runCli({
 
     if (parsed.jsonMode) {
       stdout.write(formatJsonReport(report));
+    } else if (report.fatalError) {
+      stderr.write(formatTextReport(report));
     } else {
       stdout.write(formatTextReport(report));
-      if (report.fatalError) {
-        // Already formatted cleanly
-      }
     }
     return report.exitCode;
   } catch {
@@ -314,10 +314,26 @@ export function runCli({
   }
 }
 
-// Reliable direct-execution guard across Windows drive paths and POSIX paths
+function isSameExecutablePath(a, b) {
+  let ra;
+  let rb;
+  try {
+    ra = fs.realpathSync(a);
+  } catch {
+    ra = path.resolve(a);
+  }
+  try {
+    rb = fs.realpathSync(b);
+  } catch {
+    rb = path.resolve(b);
+  }
+  return process.platform === "win32" ? ra.toLowerCase() === rb.toLowerCase() : ra === rb;
+}
+
+// Reliable direct-execution guard across symlinks, junctions, Windows drive paths, and POSIX paths
 if (
   process.argv[1] &&
-  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))
+  isSameExecutablePath(process.argv[1], fileURLToPath(import.meta.url))
 ) {
   let streamFailed = false;
   const onStreamError = () => {

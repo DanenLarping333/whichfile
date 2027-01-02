@@ -2,7 +2,12 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { DISCOVERY_LIMITS, discoverCandidates } from "./discover.mjs";
+import {
+  DISCOVERY_LIMITS,
+  discoverCandidates,
+  isBlockedLinkTarget,
+  resolveSymlinkTargetWindows,
+} from "./discover.mjs";
 import {
   describeDynamicNpmLauncher,
   isSupportedWrapperExtension,
@@ -188,26 +193,6 @@ export function createRealInspectionFs() {
   };
 }
 
-function resolveSymlinkTargetWindows(linkPath, rawLinkTarget) {
-  let cleaned = rawLinkTarget;
-  if (cleaned.startsWith("\\\\?\\UNC\\")) {
-    cleaned = "\\\\" + cleaned.slice(8);
-  } else if (cleaned.startsWith("\\\\?\\")) {
-    cleaned = cleaned.slice(4);
-  }
-  if (
-    /^[A-Za-z]:[\\/]/.test(cleaned) ||
-    cleaned.startsWith("\\\\")
-  ) {
-    return path.win32.normalize(cleaned);
-  }
-  if (/^[\\/](?![\\/])/.test(cleaned)) {
-    const parsed = path.win32.parse(linkPath);
-    return path.win32.normalize(parsed.root + cleaned.slice(1));
-  }
-  return path.win32.resolve(path.win32.dirname(linkPath), cleaned);
-}
-
 function computePhysicalFileIdKey(statInfo) {
   if (
     statInfo &&
@@ -372,6 +357,14 @@ export function analyzeQuery({
       path: df.path ?? null,
       dedupeKey: `discovery|${df.level}|${df.reasonCode}|${df.path ?? ""}`,
     });
+  }
+
+  function readLinkChecked(linkPath) {
+    const result = inspectionFs.readlink(linkPath);
+    if (result.ok && isBlockedLinkTarget(linkPath, result.target)) {
+      return { ok: false, reasonCode: "discovery-incomplete" };
+    }
+    return result;
   }
 
   function createNode(fields) {
@@ -554,7 +547,7 @@ export function analyzeQuery({
           };
         }
 
-        const rl = inspectionFs.readlink(currentPath);
+        const rl = readLinkChecked(currentPath);
         if (!rl.ok) {
           const errNode = createNode({
             path: currentPath,
@@ -940,7 +933,7 @@ export function analyzeQuery({
           break;
         }
 
-        const rl = inspectionFs.readlink(currentPhysicalPath);
+        const rl = readLinkChecked(currentPhysicalPath);
         if (!rl.ok) {
           const isLoop = rl.reasonCode === "cycle-detected";
           const errNode = createNode({

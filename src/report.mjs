@@ -1,10 +1,13 @@
 // Plain-text and Contract v2 JSON report formatters with control/bidi character escaping.
 
 const UNSAFE_JSON_CHARS_RE =
-  /[\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g;
+  /[\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
 
 function toUnicodeEscape(ch) {
-  return `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`;
+  return Array.from(
+    { length: ch.length },
+    (_, i) => `\\u${ch.charCodeAt(i).toString(16).padStart(4, "0")}`
+  ).join("");
 }
 
 export function sanitizeForTerminalText(value) {
@@ -21,6 +24,7 @@ export function sanitizeForTerminalText(value) {
       (code >= 0x200b && code <= 0x200f) ||
       (code >= 0x2028 && code <= 0x202e) ||
       (code >= 0x2066 && code <= 0x2069) ||
+      code === 0x061c ||
       code === 0xfeff
     ) {
       if (code <= 0xff) {
@@ -28,6 +32,10 @@ export function sanitizeForTerminalText(value) {
       } else {
         out += `\\u${code.toString(16).padStart(4, "0")}`;
       }
+    } else if (code === 0xdb40 && str.charCodeAt(i + 1) >= 0xdc00 && str.charCodeAt(i + 1) <= 0xdc7f) {
+      // Invisible Unicode tag characters U+E0000..U+E007F.
+      out += toUnicodeEscape(str.slice(i, i + 2));
+      i += 1;
     } else {
       out += str[i];
     }

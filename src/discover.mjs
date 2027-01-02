@@ -72,6 +72,55 @@ export function hasExplicitExtension(commandName) {
   return KNOWN_EXECUTABLE_EXTENSIONS.has(commandName.slice(dotIdx).toUpperCase());
 }
 
+export function resolveSymlinkTargetWindows(linkPath, rawLinkTarget) {
+  let cleaned = rawLinkTarget;
+  if (cleaned.startsWith("\\\\?\\UNC\\")) {
+    cleaned = "\\\\" + cleaned.slice(8);
+  } else if (cleaned.startsWith("\\\\?\\")) {
+    cleaned = cleaned.slice(4);
+  }
+  if (
+    /^[A-Za-z]:[\\/]/.test(cleaned) ||
+    cleaned.startsWith("\\\\")
+  ) {
+    return path.win32.normalize(cleaned);
+  }
+  if (/^[\\/](?![\\/])/.test(cleaned)) {
+    const parsed = path.win32.parse(linkPath);
+    return path.win32.normalize(parsed.root + cleaned.slice(1));
+  }
+  return path.win32.resolve(path.win32.dirname(linkPath), cleaned);
+}
+
+// A link found in an untrusted directory must not steer probes to a device
+// namespace or to a network share other than the one the link already lives on.
+export function isBlockedLinkTarget(linkPath, rawLinkTarget) {
+  let target = rawLinkTarget.replace(/\//g, "\\");
+  if (/^\\\\\?\\UNC\\/i.test(target)) {
+    target = "\\\\" + target.slice(8);
+  } else if (/^(\\\\\?|\\\?\?)\\/.test(target)) {
+    target = target.slice(4);
+    if (!/^[A-Za-z]:\\/.test(target)) return true;
+  }
+  if (DEVICE_NAMESPACE_RE.test(target)) return true;
+  if (!target.startsWith("\\\\")) return false;
+  const share = (value) => value.replace(/\//g, "\\").toLowerCase().split("\\").slice(0, 4).join("\\");
+  return share(target) !== share(linkPath);
+}
+
+// Detects links to directories without letting the OS follow a blocked target.
+function linkPointsToDirectory(linkPath) {
+  let current = linkPath;
+  for (let hop = 0; hop < 16; hop += 1) {
+    const st = fs.lstatSync(current);
+    if (!st.isSymbolicLink()) return st.isDirectory();
+    const raw = fs.readlinkSync(current, "utf8");
+    if (isBlockedLinkTarget(current, raw)) return false;
+    current = resolveSymlinkTargetWindows(current, raw);
+  }
+  return false;
+}
+
 export function classifyWindowsPathToken(unquotedToken, workingDirectory) {
   // Normalize separators before lexical checks so mixed spellings cannot hide
   // device namespaces or misclassify an absolute UNC path as relative.
@@ -303,8 +352,7 @@ export function createRealDiscoveryFs() {
       // Directory symlinks/junctions are not launcher files.
       if (lstat.isSymbolicLink()) {
         try {
-          const targetStat = fs.statSync(fullPath);
-          if (targetStat.isDirectory()) {
+          if (linkPointsToDirectory(fullPath)) {
             return { exists: false };
           }
         } catch {

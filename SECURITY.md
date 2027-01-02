@@ -12,6 +12,7 @@
 To handle untrusted `PATH` directories and hostile launcher files safely, `whichfile` enforces:
 
 - **Windows namespace rejection**: device and extended-length namespaces (`\\?\`, `\\.\`, `//?/`, `//./`, and mixed-separator variants) are rejected after separator normalization before filesystem adapters probe them (`invalid-arguments` on `--file`, partial coverage on `PATH`).
+- **Symlink targets**: a followed launcher or script symlink that points into a device namespace, or to a UNC share other than the link's own, is not probed (`discovery-incomplete`, partial coverage). Directory junctions that are part of a path are still resolved by the OS.
 - **Argument boundary**: `--` terminates flag parsing so leading-dash or shell-metacharacter paths are treated as literal arguments (quoting and CMD `%VAR%` expansion before invocation still belong to the caller's shell).
 - **Operational budgets (DoS resistance)**:
   - `64 KiB` maximum read per wrapper file (enforced incrementally on open descriptors, never after unbounded reads).
